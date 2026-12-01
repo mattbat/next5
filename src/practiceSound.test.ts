@@ -253,6 +253,30 @@ describe('the timer track, to beep when locked (PR7c)', () => {
       expect(post).toHaveBeenCalledTimes(1);
     });
 
+    it('keeps the app awake after time up, so the watch’s ⏭ still works', async () => {
+      const info = { title: 'Layups', artist: 'Ends 4:40 PM · Next: Shell drill', upNext: 'Next: Shell drill · 8 min', album: '', elapsed: 0, length: 120 };
+      sound.playTrack(plan, { ...info, art: { header: '', label: 'ENDS', time: '4:40', stations: [], note: '' } });
+      await flush();
+      element().dispatchEvent(new Event('ended'));
+      await flush();
+      // A silent loop plays on, with the drill shown as over.
+      expect(element().loop).toBe(true);
+      expect(element().plays).toHaveLength(2);
+      expect(sound.trackPlaying()).toBe(true);
+      expect(sound.soundStatus()).toMatch(/^Over time: played/);
+      // Next or Pause stops it.
+      sound.stopTrack();
+      expect(element().paused).toBe(true);
+    });
+
+    it('doesn’t loop after a track that wasn’t the block’s time up', async () => {
+      sound.playTrack([{ at: 60_000, count: 2 }]);
+      await flush();
+      element().dispatchEvent(new Event('ended'));
+      await flush();
+      expect(element().plays).toHaveLength(1);
+    });
+
     it('posts "1 minute left" as the playing track passes the 1-minute beep', async () => {
       const post = await notices();
       post.mockClear();

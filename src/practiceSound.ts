@@ -16,7 +16,7 @@
  *   lock screen as "Practice timer", and pauses music from other apps.
  * Phones that can vibrate (not iPhones) also vibrate.
  */
-import { beepsLength, encodeWav, renderBeeps, type BeepEvent, type BeepStyle, type BeepVolume } from './domain/beeps';
+import { beepsLength, encodeWav, renderBeeps, SAMPLE_RATE, type BeepEvent, type BeepStyle, type BeepVolume } from './domain/beeps';
 import type { NowPlaying } from './domain/nowPlaying';
 import { drawArt } from './nowPlayingArt';
 import { postNotice, type Notice } from './timerNotice';
@@ -112,6 +112,8 @@ function remake(w: Wanted): void {
 let playingTrack = false;
 /** The notification to post when the playing track ends at time up. */
 let endNotice: Notice | null = null;
+/** The drill whose track ends at time up, to keep on the lock screen while it runs over. */
+let overTime: NowPlaying | null = null;
 /** The "1 minute left" notification, posted as the track's progress passes it. */
 let minuteNotice: Notice | null = null;
 /** The element holds the timer track (playing, or about to). */
@@ -127,11 +129,15 @@ function audio(): HTMLAudioElement | null {
     if (element?.paused) playingTrack = false;
   });
   element.addEventListener('ended', () => {
+    const wasTrack = currentIsTrack;
     if (currentIsTrack) wanted = null;
     playingTrack = false;
     // The track ends just after the time-up beeps: tell the watch.
     if (endNotice) void postNotice(endNotice);
     endNotice = null;
+    const over = overTime;
+    overTime = null;
+    if (wasTrack && over) playOverTime(over);
   });
   // A playing track reports its progress a few times a second, which wakes the
   // app even with the phone locked, so "1 minute left" can go out on time.
@@ -179,6 +185,7 @@ function start(bytes: Uint8Array<ArrayBuffer>, what: string, track: boolean): vo
   a.src = url;
   a.loop = false;
   playingTrack = false;
+  overTime = null;
   endNotice = null;
   minuteNotice = null;
   currentIsTrack = track;
@@ -199,6 +206,22 @@ function start(bytes: Uint8Array<ArrayBuffer>, what: string, track: boolean): vo
 }
 
 const SILENCE = () => encodeWav(new Uint8Array(800).fill(128));
+
+/**
+ * After time up, loops a few seconds of silence until Next or Pause. With
+ * nothing playing, iPhone suspends the app, and the watch's ⏭ and ⏯ would
+ * reach nothing; while this plays they still work.
+ */
+function playOverTime(info: NowPlaying): void {
+  start(encodeWav(new Uint8Array(5 * SAMPLE_RATE).fill(128)), 'Over time', true);
+  if (element) element.loop = true;
+  showNowPlaying({
+    ...info,
+    artist: `Time’s up · ${info.upNext}`,
+    art: { ...info.art, label: 'TIME’S UP' },
+    elapsed: info.length,
+  });
+}
 
 /**
  * Lets this page play sound from now on; call it from a tap. It also
@@ -235,6 +258,7 @@ export function playTrack(events: BeepEvent[], info?: NowPlaying): void {
   wanted = { events: ahead.map((e) => ({ ...e, at: Date.now() + e.at })), info, madeAt: Date.now() };
   start(encodeWav(renderBeeps(ahead, style, volume)), 'Practice timer', true);
   const timeUp = ahead.at(-1)!;
+  if (info && timeUp.count === 3) overTime = info;
   if (info && timeUp.count === 3) endNotice = { kind: 'timeUp', title: `Time’s up: ${info.title}`, body: info.upNext, at: Date.now() + timeUp.at };
   const minute = ahead.find((e) => e.count === 1);
   if (info && minute) minuteNotice = { kind: 'minute', title: `1 minute left: ${info.title}`, body: info.upNext, at: Date.now() + minute.at };
@@ -251,6 +275,7 @@ function resumeTrack(): void {
 export function stopTrack(): void {
   wanted = null;
   endNotice = null;
+  overTime = null;
   minuteNotice = null;
   playingTrack = false;
   if (!currentIsTrack) return;
