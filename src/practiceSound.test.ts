@@ -242,10 +242,33 @@ describe('the timer track, to beep when locked (PR7c)', () => {
       sound.playTrack(plan, { ...info, art: { header: '', label: '', time: '', stations: [], note: '' } });
       await flush();
       element().dispatchEvent(new Event('ended'));
-      expect(post).toHaveBeenCalledWith({ title: 'Time’s up: Layups', body: 'Next: Shell drill · 8 min', at: expect.any(Number) as number });
+      expect(post).toHaveBeenCalledWith({
+        kind: 'timeUp',
+        title: 'Time’s up: Layups',
+        body: 'Next: Shell drill · 8 min',
+        at: expect.any(Number) as number,
+      });
       // Only once.
       element().dispatchEvent(new Event('ended'));
       expect(post).toHaveBeenCalledTimes(1);
+    });
+
+    it('posts "1 minute left" as the playing track passes the 1-minute beep', async () => {
+      const post = await notices();
+      post.mockClear();
+      const info = { title: 'Layups', artist: '', upNext: 'Last drill', album: '', elapsed: 0, length: 120 };
+      const start = Date.now();
+      sound.playTrack(plan, { ...info, art: { header: '', label: '', time: '', stations: [], note: '' } });
+      await flush();
+      // Progress before the mark: nothing yet.
+      vi.spyOn(Date, 'now').mockReturnValue(start + 59_000);
+      element().dispatchEvent(new Event('timeupdate'));
+      expect(post).not.toHaveBeenCalled();
+      vi.spyOn(Date, 'now').mockReturnValue(start + 60_100);
+      element().dispatchEvent(new Event('timeupdate'));
+      element().dispatchEvent(new Event('timeupdate'));
+      expect(post).toHaveBeenCalledTimes(1);
+      expect(post).toHaveBeenCalledWith(expect.objectContaining({ kind: 'minute', title: '1 minute left: Layups', body: 'Last drill' }));
     });
 
     it('isn’t posted for a track stopped early, and the locked test posts its own', async () => {
@@ -258,6 +281,11 @@ describe('the timer track, to beep when locked (PR7c)', () => {
       sound.testLockedBeep(10);
       element().dispatchEvent(new Event('ended'));
       expect(post).toHaveBeenCalledWith(expect.objectContaining({ title: 'Test: time’s up' }));
+      sound.testLockedBeep(10);
+      // Ten seconds on, as the first beep plays.
+      vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 10_500);
+      element().dispatchEvent(new Event('timeupdate'));
+      expect(post).toHaveBeenCalledWith(expect.objectContaining({ title: 'Test: 1 minute left' }));
     });
   });
 });

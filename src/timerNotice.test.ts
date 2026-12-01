@@ -42,24 +42,24 @@ describe('time’s up notifications (PR7c)', () => {
 
   it('posts a notification that’s due, and skips one that’s late', async () => {
     await setNotices(true);
-    const notice = { title: 'Time’s up: Layups', body: 'Next: Shell drill · 8 min', at: 100_000 };
+    const notice = { kind: 'timeUp' as const, title: 'Time’s up: Layups', body: 'Next: Shell drill · 8 min', at: 100_000 };
     expect(await postNotice(notice, 101_000)).toBe(true);
-    expect(showNotification).toHaveBeenCalledWith('Time’s up: Layups', expect.objectContaining({ body: 'Next: Shell drill · 8 min', tag: 'next5-timer' }));
-    expect(noticeStatus()).toMatch(/^sent at/);
+    expect(showNotification).toHaveBeenCalledWith('Time’s up: Layups', expect.objectContaining({ body: 'Next: Shell drill · 8 min', tag: 'next5-timeUp' }));
+    expect(noticeStatus()).toMatch(/^time’s up sent at/);
     // The phone held the app back until it was unlocked a minute later.
     expect(await postNotice(notice, 160_000)).toBe(false);
-    expect(noticeStatus()).toBe('skipped, 60 s late');
+    expect(noticeStatus()).toBe('time’s up skipped, 60 s late');
   });
 
   it('posts nothing while off', async () => {
-    expect(await postNotice({ title: 'x', body: '', at: 0 }, 0)).toBe(false);
+    expect(await postNotice({ kind: 'minute', title: 'x', body: '', at: 0 }, 0)).toBe(false);
     expect(showNotification).not.toHaveBeenCalled();
   });
 
   it('says when posting fails', async () => {
     await setNotices(true);
     showNotification.mockImplementationOnce(() => Promise.reject(new Error('no')));
-    expect(await postNotice({ title: 'x', body: '', at: 0 }, 0)).toBe(false);
-    expect(noticeStatus()).toBe('failed (no)');
+    expect(await postNotice({ kind: 'minute', title: 'x', body: '', at: 0 }, 0)).toBe(false);
+    expect(noticeStatus()).toBe('1 minute left failed (no)');
   });
 });

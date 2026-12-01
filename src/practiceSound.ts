@@ -112,6 +112,8 @@ function remake(w: Wanted): void {
 let playingTrack = false;
 /** The notification to post when the playing track ends at time up. */
 let endNotice: Notice | null = null;
+/** The "1 minute left" notification, posted as the track's progress passes it. */
+let minuteNotice: Notice | null = null;
 /** The element holds the timer track (playing, or about to). */
 let currentIsTrack = false;
 
@@ -130,6 +132,14 @@ function audio(): HTMLAudioElement | null {
     // The track ends just after the time-up beeps: tell the watch.
     if (endNotice) void postNotice(endNotice);
     endNotice = null;
+  });
+  // A playing track reports its progress a few times a second, which wakes the
+  // app even with the phone locked, so "1 minute left" can go out on time.
+  element.addEventListener('timeupdate', () => {
+    if (minuteNotice && Date.now() >= minuteNotice.at) {
+      void postNotice(minuteNotice);
+      minuteNotice = null;
+    }
   });
   if (typeof document !== 'undefined') {
     document.addEventListener('visibilitychange', () => {
@@ -170,6 +180,7 @@ function start(bytes: Uint8Array<ArrayBuffer>, what: string, track: boolean): vo
   a.loop = false;
   playingTrack = false;
   endNotice = null;
+  minuteNotice = null;
   currentIsTrack = track;
   try {
     const played = a.play() as Promise<void> | undefined;
@@ -224,7 +235,9 @@ export function playTrack(events: BeepEvent[], info?: NowPlaying): void {
   wanted = { events: ahead.map((e) => ({ ...e, at: Date.now() + e.at })), info, madeAt: Date.now() };
   start(encodeWav(renderBeeps(ahead, style, volume)), 'Practice timer', true);
   const timeUp = ahead.at(-1)!;
-  if (info && timeUp.count === 3) endNotice = { title: `Time’s up: ${info.title}`, body: info.upNext, at: Date.now() + timeUp.at };
+  if (info && timeUp.count === 3) endNotice = { kind: 'timeUp', title: `Time’s up: ${info.title}`, body: info.upNext, at: Date.now() + timeUp.at };
+  const minute = ahead.find((e) => e.count === 1);
+  if (info && minute) minuteNotice = { kind: 'minute', title: `1 minute left: ${info.title}`, body: info.upNext, at: Date.now() + minute.at };
   showNowPlaying(info);
 }
 
@@ -238,6 +251,7 @@ function resumeTrack(): void {
 export function stopTrack(): void {
   wanted = null;
   endNotice = null;
+  minuteNotice = null;
   playingTrack = false;
   if (!currentIsTrack) return;
   currentIsTrack = false;
@@ -362,5 +376,6 @@ export function testLockedBeep(seconds = 10): void {
     { at: (seconds + 5) * 1000 + beepsLength(style, 1) * 1000, count: 3 },
   ];
   start(encodeWav(renderBeeps(events, style, volume)), 'Locked test', false);
-  endNotice = { title: 'Test: time’s up', body: 'This is how next5 taps your watch.', at: Date.now() + events[1]!.at };
+  minuteNotice = { kind: 'minute', title: 'Test: 1 minute left', body: 'This is how next5 warns you a drill is nearly over.', at: Date.now() + events[0]!.at };
+  endNotice = { kind: 'timeUp', title: 'Test: time’s up', body: 'This is how next5 taps your watch.', at: Date.now() + events[1]!.at };
 }

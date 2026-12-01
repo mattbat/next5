@@ -1,9 +1,10 @@
 /**
- * "Time's up" notifications for the practice timer (PR7c), so an Apple Watch
- * taps the wrist. A watch only vibrates for notifications, and a web app with
- * no server can't schedule one. But iPhone briefly wakes the app when its
- * timer track ends, just after the time-up beeps, and the app posts the
- * notification then. With the phone locked, iPhone sends it to the watch.
+ * "1 minute left" and "Time's up" notifications for the practice timer
+ * (PR7c), so an Apple Watch taps the wrist. A watch only vibrates for
+ * notifications, and a web app with no server can't schedule one. But iPhone
+ * briefly wakes the app when its timer track ends, just after the time-up
+ * beeps, and sends it the track's progress while it plays; the app posts the
+ * notifications then. With the phone locked, iPhone sends them to the watch.
  *
  * Needs the Home Screen app (iOS 16.4 or later) and permission, asked for
  * from a tap in Diagnostics.
@@ -55,6 +56,8 @@ export async function setNotices(on: boolean): Promise<NoticeState> {
   return noticeState();
 }
 
+const KIND: Record<Notice['kind'], string> = { minute: '1 minute left', timeUp: 'time’s up' };
+
 let lastNotice = 'none yet';
 /** What happened to the last notification, for Diagnostics. */
 export function noticeStatus(): string {
@@ -62,6 +65,8 @@ export function noticeStatus(): string {
 }
 
 export interface Notice {
+  /** "minute" or "timeUp": a new one replaces the last of its kind, not the other. */
+  kind: 'minute' | 'timeUp';
   title: string;
   body: string;
   /** When it's due (ms since 1970). */
@@ -75,20 +80,20 @@ export interface Notice {
 export async function postNotice(notice: Notice, now = Date.now()): Promise<boolean> {
   if (noticeState() !== 'on') return false;
   if (Math.abs(now - notice.at) > 20_000) {
-    lastNotice = `skipped, ${Math.round((now - notice.at) / 1000)} s late`;
+    lastNotice = `${KIND[notice.kind]} skipped, ${Math.round((now - notice.at) / 1000)} s late`;
     return false;
   }
   try {
     const registration = await navigator.serviceWorker.ready;
     await registration.showNotification(notice.title, {
       body: notice.body,
-      tag: 'next5-timer',
+      tag: `next5-${notice.kind}`,
       icon: `${import.meta.env.BASE_URL}pwa-192x192.png`,
     });
-    lastNotice = `sent at ${new Date().toLocaleTimeString()}`;
+    lastNotice = `${KIND[notice.kind]} sent at ${new Date().toLocaleTimeString()}`;
     return true;
   } catch (e) {
-    lastNotice = `failed (${e instanceof Error ? e.message : String(e)})`;
+    lastNotice = `${KIND[notice.kind]} failed (${e instanceof Error ? e.message : String(e)})`;
     return false;
   }
 }

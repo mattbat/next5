@@ -73,7 +73,7 @@ function SoundCheck({ onPlayed }: { onPlayed: () => void }) {
       </label>
       {notices !== 'unsupported' && (
         <label className="toggle-label">
-          <span>Tap my Apple Watch when time’s up</span>
+          <span>Tap my Apple Watch at 1 minute left and time’s up</span>
           <input
             type="checkbox"
             role="switch"
@@ -88,8 +88,8 @@ function SoundCheck({ onPlayed }: { onPlayed: () => void }) {
         {notices === 'blocked'
           ? 'Notifications for next5 are off in iPhone Settings → Notifications. Turn them on there to tap your watch. '
           : notices === 'unsupported'
-            ? 'To tap your Apple Watch when time’s up, open next5 from its Home Screen icon (iOS 16.4 or later). '
-            : 'A watch only taps for notifications, so with this on, next5 sends one when the time-up beeps finish. It reaches the watch while the phone is locked. '}
+            ? 'To tap your Apple Watch at 1 minute left and time’s up, open next5 from its Home Screen icon (iOS 16.4 or later). '
+            : 'A watch only taps for notifications, so with this on, next5 sends one with the 1-minute beep and one when the time-up beeps finish. They reach the watch while the phone is locked. '}
         Plays through the phone’s media volume, so it beeps even with the silent switch on. To beep when locked, the
         practice screen plays the drill as one silent track with the beeps in it: it shows on the lock screen as
         “Practice timer” and pauses music from other apps. Turn it off to keep your music playing; it then beeps only
@@ -125,7 +125,7 @@ function SoundCheck({ onPlayed }: { onPlayed: () => void }) {
         onClick={() => {
           testLockedBeep(10);
           setNote(
-            `Lock the phone now. One beep in 10 seconds, then three beeps 5 seconds later${notices === 'on' ? ', then a notification on your watch' : ''}.`,
+            `Lock the phone now. One beep in 10 seconds, then three beeps 5 seconds later${notices === 'on' ? ', each with a notification on your watch' : ''}.`,
           );
           played();
         }}
@@ -160,7 +160,7 @@ function readings(): [string, string][] {
     ['Screen wake lock available', 'wakeLock' in navigator ? 'yes' : 'no'],
     ['Audio session (plays on silent)', audioSession()],
     ['Last sound', soundStatus()],
-    ['Time’s up notification', `${NOTICE_LABEL[noticeState()]}; last: ${noticeStatus()}`],
+    ['Watch notifications', `${NOTICE_LABEL[noticeState()]}; last: ${noticeStatus()}`],
     ['User agent', navigator.userAgent],
   ];
 }
