@@ -104,7 +104,9 @@ export async function drawArt(art: NowPlayingArt): Promise<string | undefined> {
   ctx.textAlign = 'center';
   // Minutes on top (no + or −: the colour and word say which way), then AHEAD or BEHIND.
   const big = art.pace.state === 'onTime' ? '✓' : art.pace.minutes >= 100 ? '99+' : `${art.pace.minutes}m`;
-  line(big, boxX + BOX / 2, 204, 76, 900, '#ffffff', BOX - 16);
+  // Two digits and the "m" are wider than the box at full size: shrink to fit rather than cut it off.
+  const bigSize = Math.min(76, Math.floor((76 * (BOX - 20)) / Math.max(1, measure(big, 76, 900))));
+  line(big, boxX + BOX / 2, 204, bigSize, 900, '#ffffff', BOX - 16);
   line(tone.word, boxX + BOX / 2, 240, 30, 900, '#ffffff', BOX - 12);
   ctx.textAlign = 'left';
 

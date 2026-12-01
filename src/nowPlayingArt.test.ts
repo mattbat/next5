@@ -74,6 +74,31 @@ describe('the lock screen album art (PR7c)', () => {
     expect(texts).toEqual(expect.arrayContaining(['✓', 'ON TIME']));
   });
 
+  it('shows two-digit minutes whole, shrinking them rather than cutting them off', async () => {
+    // A pretend canvas where text is as wide as its font size, so "40m" at full size is wider than the box.
+    const texts: string[] = [];
+    let px = 10;
+    vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/png;base64,ART');
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(
+      new Proxy({} as Record<string, unknown>, {
+        get: (_, key: string) =>
+          key === 'fillText'
+            ? (t: string) => texts.push(t)
+            : key === 'measureText'
+              ? (t: string) => ({ width: t.length * px })
+              : key === 'createLinearGradient'
+                ? () => ({ addColorStop: () => {} })
+                : () => {},
+        set: (_, key: string, value: unknown) => {
+          if (key === 'font') px = Number(/(\d+)px/.exec(String(value))?.[1] ?? 10);
+          return true;
+        },
+      }) as unknown as CanvasRenderingContext2D,
+    );
+    await drawArt({ ...art, pace: { state: 'ahead', minutes: 40 } });
+    expect(texts).toContain('40m');
+  });
+
   it('gives no art where the phone can’t draw', async () => {
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
     expect(await drawArt(art)).toBeUndefined();
