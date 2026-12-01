@@ -34,7 +34,7 @@ export function SoundSettings() {
           <input
             type="checkbox"
             role="switch"
-            checked={notices === 'on'}
+            checked={notices === 'on' || notices === 'ask'}
             disabled={notices === 'blocked'}
             onChange={(e) => void setNotices(e.target.checked).then(setNoticeState)}
           />
@@ -44,6 +44,7 @@ export function SoundSettings() {
       <p className="hint">
         Beeps play even on silent, as loud as your phone’s volume. When locked, the drill shows on your lock screen and
         watch, and your music pauses.
+        {notices === 'ask' && ' next5 will ask to send notifications when you start a practice.'}
         {notices === 'blocked' && ' To tap your watch, allow notifications for next5 in iPhone Settings.'}
         {notices === 'unsupported' && ' To tap your watch, open next5 from its Home Screen icon.'}
       </p>

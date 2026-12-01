@@ -104,6 +104,47 @@ describe('first-run intro (H-3)', () => {
     expect(introSeen()).toBe(true);
   });
 
+  it('asks about watch taps where the phone can send notifications (PR7c)', async () => {
+    let permission: NotificationPermission = 'default';
+    const requestPermission = vi.fn(() => {
+      permission = 'granted';
+      return Promise.resolve(permission);
+    });
+    vi.stubGlobal('Notification', {
+      get permission() {
+        return permission;
+      },
+      requestPermission,
+    });
+    Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: { ready: new Promise(() => {}) } });
+    try {
+      const user = userEvent.setup();
+      const { unmount } = render(<App />);
+      await screen.findByRole('heading', { name: 'Fair subs, one tap at a time' });
+      for (let i = 0; i < 5; i++) await user.click(screen.getByRole('button', { name: 'Next' }));
+      expect(screen.getByRole('heading', { name: 'Taps on your Apple Watch' })).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Allow watch taps' }));
+      expect(await screen.findByRole('heading', { name: 'Your team stays on your phone' })).toBeInTheDocument();
+      expect(requestPermission).toHaveBeenCalledTimes(1);
+      expect(localStorage.getItem('next5.notifyTimeUp')).toBe('on');
+      unmount();
+
+      // Not now turns them off, without asking.
+      localStorage.clear();
+      permission = 'default';
+      render(<App />);
+      await screen.findByRole('heading', { name: 'Fair subs, one tap at a time' });
+      for (let i = 0; i < 5; i++) await user.click(screen.getByRole('button', { name: 'Next' }));
+      await user.click(screen.getByRole('button', { name: 'Not now' }));
+      expect(await screen.findByRole('heading', { name: 'Your team stays on your phone' })).toBeInTheDocument();
+      expect(requestPermission).toHaveBeenCalledTimes(1);
+      expect(localStorage.getItem('next5.notifyTimeUp')).toBe('off');
+    } finally {
+      vi.unstubAllGlobals();
+      Reflect.deleteProperty(navigator, 'serviceWorker');
+    }
+  });
+
   it('can be skipped, and doesn’t come back', async () => {
     const user = userEvent.setup();
     const { unmount } = render(<App />);

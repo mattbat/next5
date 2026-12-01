@@ -6,14 +6,18 @@
  * beeps, and sends it the track's progress while it plays; the app posts the
  * notifications then. With the phone locked, iPhone sends them to the watch.
  *
- * Needs the Home Screen app (iOS 16.4 or later) and permission, asked for
- * from a tap in Diagnostics.
+ * Needs the Home Screen app (iOS 16.4 or later) and permission. On by
+ * default: permission is asked for on the first tap of Start practice (or
+ * when the coach turns the Settings switch on), since iPhone only asks from a tap.
  */
 
 const NOTIFY_KEY = 'next5.notifyTimeUp';
 
-/** What notifications can do on this phone. */
-export type NoticeState = 'unsupported' | 'off' | 'on' | 'blocked';
+/**
+ * What notifications can do on this phone. "ask": wanted (the default) but
+ * permission not asked for yet; it's asked for on the next Start practice.
+ */
+export type NoticeState = 'unsupported' | 'off' | 'ask' | 'on' | 'blocked';
 
 function supported(): boolean {
   return typeof Notification !== 'undefined' && typeof navigator !== 'undefined' && 'serviceWorker' in navigator;
@@ -21,9 +25,10 @@ function supported(): boolean {
 
 function wanted(): boolean {
   try {
-    return localStorage.getItem(NOTIFY_KEY) === 'on';
+    // On unless the coach turned it off.
+    return localStorage.getItem(NOTIFY_KEY) !== 'off';
   } catch {
-    return false;
+    return true;
   }
 }
 
@@ -38,7 +43,19 @@ function remember(on: boolean): void {
 export function noticeState(): NoticeState {
   if (!supported()) return 'unsupported';
   if (Notification.permission === 'denied') return 'blocked';
-  return wanted() && Notification.permission === 'granted' ? 'on' : 'off';
+  if (!wanted()) return 'off';
+  return Notification.permission === 'granted' ? 'on' : 'ask';
+}
+
+/** Asks permission if notifications are wanted and it hasn't been asked yet; call it from a tap. */
+export async function askForNotices(): Promise<NoticeState> {
+  if (noticeState() !== 'ask') return noticeState();
+  try {
+    await Notification.requestPermission();
+  } catch {
+    // Older Safari: no permission prompt from here.
+  }
+  return noticeState();
 }
 
 /** Turns "time's up" notifications on or off; turning on asks permission, so call it from a tap. */
@@ -48,12 +65,7 @@ export async function setNotices(on: boolean): Promise<NoticeState> {
     return noticeState();
   }
   remember(true);
-  try {
-    if (Notification.permission === 'default') await Notification.requestPermission();
-  } catch {
-    // Older Safari: no permission prompt from here.
-  }
-  return noticeState();
+  return askForNotices();
 }
 
 const KIND: Record<Notice['kind'], string> = { minute: '1 minute left', timeUp: 'time’s up' };
