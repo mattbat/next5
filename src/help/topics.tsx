@@ -685,9 +685,9 @@ export const TOPICS: Topic[] = [
           at zero, keeps the screen on, and keeps time even if you close the app. Beside the countdown, <b>Practice</b> shows how many minutes ahead (green) or behind (red) the whole practice will finish at this pace. Tap 👍 or 👎 on a drill as you go. Tapped the wrong button? <b>↶ Undo</b> under the timer puts it back, and the timer screen warns you when you’re running late.
         </p>
         <Tip>
-          The beeps use the phone’s media volume, so they play with the silent switch on, and they keep coming with the
-          phone locked. While it’s locked, the lock screen and an Apple Watch show the drill, when it ends and what’s next, and the watch’s ⏯ and ⏭ buttons pause the clock and go to the next drill. Turn on <b>Tap my Apple Watch at 1 minute left and time’s up</b> there to feel those on your wrist. Pick the sound and volume, or test it, in <b>Settings → Diagnostics</b>. Beeping when locked
-          pauses music from other apps; turn it off there to keep your music playing.
+          Beeps play on silent and with the phone locked. While it’s locked, your lock screen and Apple Watch show the
+          drill, when it ends and what’s next, and the watch’s ⏯ and ⏭ pause or go to the next drill. Choose the sound,
+          volume and watch taps in <b>Settings → Practice timer</b>.
         </Tip>
         <h2>Afterwards</h2>
         <p>

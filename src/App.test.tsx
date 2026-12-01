@@ -54,23 +54,39 @@ describe('diagnostics', () => {
     expect(await screen.findByText(/Script error\. \(from unknown, not shown/)).toBeInTheDocument();
   });
 
-  it('picks the practice timer sound and plays a test beep (PR7c)', async () => {
+  it('plays test beeps, with the sound chosen in Settings (PR7c)', async () => {
     const user = userEvent.setup();
     const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test');
     await goTo('#/diagnostics');
     render(<App />);
-    await user.click(await screen.findByRole('radio', { name: 'Whistle' }));
-    await user.click(screen.getByRole('radio', { name: 'Soft' }));
-    await user.click(screen.getByRole('switch', { name: 'Beep when the phone is locked' }));
-    expect(localStorage.getItem('next5.beepStyle')).toBe('whistle');
-    expect(localStorage.getItem('next5.beepVolume')).toBe('soft');
-    expect(localStorage.getItem('next5.beepWhenLocked')).toBe('off');
-    await user.click(screen.getByRole('button', { name: 'Play 3 beeps' }));
+    // The choices live in Settings; Diagnostics only tests them.
+    expect(screen.queryByRole('radio', { name: 'Whistle' })).not.toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Play 3 beeps' }));
     expect(play).toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Test with the phone locked' }));
     expect(screen.getByRole('status')).toHaveTextContent(/Lock the phone now/);
     expect(await screen.findByText(/Locked test: played/, {}, { timeout: 2000 })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '#/settings');
+  });
+});
+
+describe('settings', () => {
+  it('picks the practice timer sound, volume and whether it beeps when locked (PR7c)', async () => {
+    const user = userEvent.setup();
+    await goTo('#/settings');
+    render(<App />);
+    const section = (await screen.findByRole('heading', { name: 'Practice timer' })).closest('section')!;
+    await user.click(within(section).getByRole('radio', { name: 'Whistle' }));
+    await user.click(within(section).getByRole('radio', { name: 'Soft' }));
+    await user.click(within(section).getByRole('switch', { name: 'Beep when the phone is locked' }));
+    expect(localStorage.getItem('next5.beepStyle')).toBe('whistle');
+    expect(localStorage.getItem('next5.beepVolume')).toBe('soft');
+    expect(localStorage.getItem('next5.beepWhenLocked')).toBe('off');
+    // No notifications here (not the Home Screen app), so no watch switch, and how to get it.
+    expect(within(section).queryByRole('switch', { name: /Apple Watch/ })).not.toBeInTheDocument();
+    expect(section).toHaveTextContent('open next5 from its Home Screen icon');
+    expect(within(section).getByRole('link', { name: 'Test the beep' })).toHaveAttribute('href', '#/diagnostics');
   });
 });
 

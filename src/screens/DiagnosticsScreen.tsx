@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react';
 import { BETA } from '../beta';
-import { Section, Segmented, TopBar } from '../components/ui';
-import { BEEP_STYLES, BEEP_VOLUMES } from '../domain/beeps';
+import { Section, TopBar } from '../components/ui';
 import { lastError } from '../errorLog';
-import { setSoundSettings, soundSettings, soundStatus, testBeep, testLockedBeep, type SoundSettings } from '../practiceSound';
+import { soundStatus, testBeep, testLockedBeep } from '../practiceSound';
 import { paths } from '../router';
-import { noticeState, noticeStatus, setNotices, type NoticeState } from '../timerNotice';
+import { noticeState, noticeStatus, type NoticeState } from '../timerNotice';
 import { appHeight, isStandalone } from '../viewport';
 
 function safeAreaInsets() {
@@ -48,74 +47,24 @@ function audioSession(): string {
   return session ? `available, ${session.type}` : 'not available (sound still plays as media)';
 }
 
-/** Practice timer sound (PR7c): which sound, how loud, whether it plays when locked, and a test. */
+/** Practice timer sound tests (PR7c); the sound itself is chosen in Settings. */
 function SoundCheck({ onPlayed }: { onPlayed: () => void }) {
-  const [settings, setSettings] = useState(soundSettings);
   const [note, setNote] = useState<string | null>(null);
-  const [notices, setNoticeState] = useState(noticeState);
-  const change = (c: Partial<SoundSettings>) => {
-    setSoundSettings(c);
-    setSettings(soundSettings());
-  };
   // The result of play() comes a moment later.
   const played = () => window.setTimeout(onPlayed, 500);
+  const test = (count: number) => {
+    testBeep(count);
+    setNote(null);
+    played();
+  };
 
   return (
     <Section title="Practice timer sound">
-      <div className="sound-check">
-        <Segmented label="Sound" value={settings.style} onChange={(style) => change({ style })} options={BEEP_STYLES} />
-        <Segmented label="Volume" value={settings.volume} onChange={(volume) => change({ volume })} options={BEEP_VOLUMES} />
-      </div>
-      <label className="toggle-label">
-        <span>Beep when the phone is locked</span>
-        <input type="checkbox" role="switch" checked={settings.whenLocked} onChange={(e) => change({ whenLocked: e.target.checked })} />
-        <span className="switch" aria-hidden />
-      </label>
-      {notices !== 'unsupported' && (
-        <label className="toggle-label">
-          <span>Tap my Apple Watch at 1 minute left and time’s up</span>
-          <input
-            type="checkbox"
-            role="switch"
-            checked={notices === 'on'}
-            disabled={notices === 'blocked'}
-            onChange={(e) => void setNotices(e.target.checked).then(setNoticeState)}
-          />
-          <span className="switch" aria-hidden />
-        </label>
-      )}
-      <p className="hint">
-        {notices === 'blocked'
-          ? 'Notifications for next5 are off in iPhone Settings → Notifications. Turn them on there to tap your watch. '
-          : notices === 'unsupported'
-            ? 'To tap your Apple Watch at 1 minute left and time’s up, open next5 from its Home Screen icon (iOS 16.4 or later). '
-            : 'A watch only taps for notifications, so with this on, next5 sends one with the 1-minute beep and one when the time-up beeps finish. They reach the watch while the phone is locked. '}
-        Plays through the phone’s media volume, so it beeps even with the silent switch on. To beep when locked, the
-        practice screen plays the drill as one silent track with the beeps in it: it shows on the lock screen as
-        “Practice timer” and pauses music from other apps. Turn it off to keep your music playing; it then beeps only
-        while next5 is open.
-      </p>
       <div className="sound-check-buttons">
-        <button
-          type="button"
-          className="btn secondary"
-          onClick={() => {
-            testBeep(1);
-            setNote(null);
-            played();
-          }}
-        >
+        <button type="button" className="btn secondary" onClick={() => test(1)}>
           Play 1 beep
         </button>
-        <button
-          type="button"
-          className="btn secondary"
-          onClick={() => {
-            testBeep(3);
-            setNote(null);
-            played();
-          }}
-        >
+        <button type="button" className="btn secondary" onClick={() => test(3)}>
           Play 3 beeps
         </button>
       </div>
@@ -125,7 +74,7 @@ function SoundCheck({ onPlayed }: { onPlayed: () => void }) {
         onClick={() => {
           testLockedBeep(10);
           setNote(
-            `Lock the phone now. One beep in 10 seconds, then three beeps 5 seconds later${notices === 'on' ? ', each with a notification on your watch' : ''}.`,
+            `Lock the phone now. One beep in 10 seconds, then three beeps 5 seconds later${noticeState() === 'on' ? ', each with a notification on your watch' : ''}.`,
           );
           played();
         }}
@@ -137,6 +86,9 @@ function SoundCheck({ onPlayed }: { onPlayed: () => void }) {
           {note}
         </p>
       )}
+      <p className="hint">
+        Uses the sound and volume chosen in <a href={paths.settings()}>Settings</a>.
+      </p>
     </Section>
   );
 }
