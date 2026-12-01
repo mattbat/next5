@@ -3,11 +3,15 @@ import { createDemoTeam } from '../data/repo';
 import { markIntroSeen } from '../help/intro';
 import { SHOT_SIZE, SHOTS, shotUrl, type ShotName } from '../help/shots';
 import { navigate, paths } from '../router';
+import { noticeState, setNotices } from '../timerNotice';
 
 interface Card {
   title: string;
   text: ReactNode;
   shot?: ShotName;
+  hero?: string;
+  /** The watch-taps question: its answer is a tap, so iPhone can ask permission. */
+  watch?: boolean;
 }
 
 const CARDS: Card[] = [
@@ -61,6 +65,17 @@ const CARDS: Card[] = [
     shot: 'gameday',
   },
   {
+    title: 'Taps on your Apple Watch',
+    text: (
+      <>
+        At practice, next5 can tap your wrist at 1 minute left and when time’s up, even with your phone locked. Change
+        it any time in <b>Settings → Practice timer</b>.
+      </>
+    ),
+    hero: '⌚',
+    watch: true,
+  },
+  {
     title: 'Your team stays on your phone',
     text: (
       <>
@@ -71,6 +86,11 @@ const CARDS: Card[] = [
   },
 ];
 
+/** The cards for this phone: the watch question only where notifications can work (the Home Screen app). */
+function cardsFor(watchTaps: boolean): Card[] {
+  return watchTaps ? CARDS : CARDS.filter((c) => !c.watch);
+}
+
 function theme(): 'dark' | 'light' {
   return document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
 }
@@ -80,16 +100,17 @@ function theme(): 'dark' | 'light' {
  * ending with the demo team or the coach's own. Also replayable from Help.
  */
 export function Intro({ onClose, offerDemo }: { onClose: () => void; offerDemo: boolean }) {
+  const [cards] = useState(() => cardsFor(noticeState() !== 'unsupported'));
   const [at, setAt] = useState(0);
   const touchX = useRef<number | null>(null);
-  const card = CARDS[at]!;
-  const last = at === CARDS.length - 1;
+  const card = cards[at]!;
+  const last = at === cards.length - 1;
 
   const finish = () => {
     markIntroSeen();
     onClose();
   };
-  const go = (index: number) => setAt(Math.max(0, Math.min(CARDS.length - 1, index)));
+  const go = (index: number) => setAt(Math.max(0, Math.min(cards.length - 1, index)));
 
   return (
     <main
@@ -115,7 +136,7 @@ export function Intro({ onClose, offerDemo }: { onClose: () => void; offerDemo: 
         )}
       </div>
 
-      <section className="intro-card" aria-live="polite" aria-label={`${at + 1} of ${CARDS.length}`}>
+      <section className="intro-card" aria-live="polite" aria-label={`${at + 1} of ${cards.length}`}>
         {card.shot ? (
           <img
             className="intro-shot"
@@ -129,16 +150,26 @@ export function Intro({ onClose, offerDemo }: { onClose: () => void; offerDemo: 
             {at === 0 ? (
               <img src={`${import.meta.env.BASE_URL}pwa-192x192.png`} alt="" width={96} height={96} />
             ) : (
-              <span>📱</span>
+              <span>{card.hero ?? '📱'}</span>
             )}
           </div>
         )}
         <h1 className="intro-title">{card.title}</h1>
         <p className="intro-text">{card.text}</p>
+        {card.watch && (
+          <div className="actions intro-ask">
+            <button type="button" className="btn wide" onClick={() => void setNotices(true).then(() => go(at + 1))}>
+              Allow watch taps
+            </button>
+            <button type="button" className="link" onClick={() => void setNotices(false).then(() => go(at + 1))}>
+              Not now
+            </button>
+          </div>
+        )}
       </section>
 
       <div className="intro-dots" aria-hidden>
-        {CARDS.map((_, i) => (
+        {cards.map((_, i) => (
           <span key={i} className={i === at ? 'on' : ''} />
         ))}
       </div>

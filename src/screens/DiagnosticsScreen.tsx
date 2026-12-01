@@ -38,6 +38,7 @@ function describeLastError(): string {
 const NOTICE_LABEL: Record<NoticeState, string> = {
   unsupported: 'not available (needs the Home Screen app, iOS 16.4+)',
   off: 'off',
+  ask: 'on, permission not asked yet (asked at Start practice)',
   on: 'on',
   blocked: 'blocked in iPhone Settings',
 };

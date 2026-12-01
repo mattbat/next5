@@ -36,6 +36,7 @@ import { useBlockDrag } from '../hooks/useBlockDrag';
 import { usePracticeData } from '../hooks/usePracticeData';
 import { navigate, paths } from '../router';
 import { unlock } from '../practiceSound';
+import { askForNotices } from '../timerNotice';
 import { HelpLink } from '../help/parts';
 import { DrillPicker } from './DrillSheet';
 
@@ -108,6 +109,8 @@ function Plan({ practice, team, roster, drills, drillIndex }: PlanProps) {
   const start = async () => {
     // Ready the timer's sound while this is still a tap (iPhone needs one).
     unlock();
+    // Watch taps are on by default; iPhone only asks permission from a tap.
+    void askForNotices();
     let started = false;
     await editPractice(practice.id, (p) => {
       const run = startPractice(p, Date.now());

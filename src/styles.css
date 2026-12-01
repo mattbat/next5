@@ -2114,6 +2114,16 @@ button.sub-in {
   margin: 0;
 }
 
+.intro-ask {
+  width: 100%;
+  max-width: 34ch;
+  margin-top: 20px;
+}
+
+.intro-ask .link {
+  align-self: center;
+}
+
 .intro-footer .link {
   align-self: center;
 }
