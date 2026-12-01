@@ -171,4 +171,23 @@ describe('rotating stations (PR4b)', () => {
     await waitFor(() => expect(pace).toHaveTextContent('2min behind'));
     expect(pace).toHaveClass('behind');
   });
+
+  it('counts paused time against the gym booking (PR7d)', async () => {
+    // Booked 6:00 to 6:15 PM; 12 minutes planned; paused 2 minutes in, now 6:08.
+    const six = new Date(2026, 11, 1, 18, 0).getTime();
+    const id = await setUp({
+      status: 'live',
+      current: 0,
+      date: '2026-12-01',
+      time: '18:00',
+      length: 15,
+      startedAt: six,
+      clock: { startedAt: null, elapsed: 2 * 60_000 },
+    });
+    render(<PracticeRunScreen practiceId={id} now={() => six + 8 * 60_000} />);
+    // 6:08 + 10 left = 6:18: three past 6:15.
+    const pace = await screen.findByRole('region', { name: 'Practice' });
+    expect(pace).toHaveTextContent('3min behind');
+    expect(pace).toHaveTextContent('target 6:15 PM');
+  });
 });

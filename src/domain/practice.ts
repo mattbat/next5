@@ -23,14 +23,39 @@ export function plannedMinutes(practice: Pick<Practice, 'blocks'>): number {
   return activeBlocks(practice).reduce((sum, b) => sum + b.minutes, 0);
 }
 
+/** What the projection reads: the run state, plus the start time and when Start was tapped for time-of-day pace. */
+type Timing = Pick<Practice, 'blocks' | 'status' | 'current' | 'clock'> & Partial<Pick<Practice, 'startedAt' | 'date' | 'time'>>;
+
+/** The planned start ("18:00" on the practice's date), in ms, or null if no time is set. */
+function plannedStart(practice: Partial<Pick<Practice, 'date' | 'time'>>): number | null {
+  const [h, m] = (practice.time ?? '').split(':').map(Number);
+  const [y, mo, d] = (practice.date ?? '').split('-').map(Number);
+  if (!practice.time || h === undefined || m === undefined || !y || !mo || !d) return null;
+  return new Date(y, mo - 1, d, h, m).getTime();
+}
+
+/**
+ * When the practice's time counts from (ms), for pace by the time of day
+ * (PR7d): the planned start time, as a gym booking is, if Start was tapped
+ * within an hour of it; otherwise when Start was tapped. Null before Start
+ * was ever recorded.
+ */
+export function practiceStart(practice: Partial<Pick<Practice, 'startedAt' | 'date' | 'time'>>): number | null {
+  if (practice.startedAt === undefined) return null;
+  const planned = plannedStart(practice);
+  return planned !== null && Math.abs(practice.startedAt - planned) <= 60 * 60_000 ? planned : practice.startedAt;
+}
+
 /**
  * When each block ends, in minutes from the start of practice; null for a
- * skipped block (PR4a). Before practice it's the plan. While it runs,
- * finished blocks count for how long they really took and the current one
- * for at least as long as it has been running, so running over pushes the
- * rest later.
+ * skipped block (PR4a). Before practice it's the plan. While it runs, it goes
+ * by the time of day (PR7d): the current block ends now plus whatever is
+ * left of it, so paused time and a late start count, and the rest follow as
+ * planned. Finished blocks count for how long they really took. (Practices
+ * started before the start time was kept go by the clock alone.)
  */
-export function blockEnds(practice: Pick<Practice, 'blocks' | 'status' | 'current' | 'clock'>, now: number): (number | null)[] {
+export function blockEnds(practice: Timing, now: number): (number | null)[] {
+  const start = practice.status === 'live' ? practiceStart(practice) : null;
   let at = 0;
   return practice.blocks.map((b, i) => {
     if (practice.status !== 'planned' && i < practice.current) {
@@ -40,6 +65,10 @@ export function blockEnds(practice: Pick<Practice, 'blocks' | 'status' | 'curren
     }
     if (b.skipped) return null;
     const running = practice.status === 'live' && i === practice.current;
+    if (running && start !== null) {
+      at = (now - start + Math.max(0, remainingMs(practice, now))) / 60_000;
+      return at;
+    }
     at += running ? Math.max(b.minutes, elapsedMs(practice.clock, now) / 60_000) : b.minutes;
     return at;
   });
@@ -49,7 +78,7 @@ export function blockEnds(practice: Pick<Practice, 'blocks' | 'status' | 'curren
  * The blocks that won't finish within the practice's target length (PR4a),
  * with how far past it each ends, in whole minutes (at least 1).
  */
-export function lateBlocks(practice: Pick<Practice, 'blocks' | 'status' | 'current' | 'clock' | 'length'>, now: number): Map<string, number> {
+export function lateBlocks(practice: Timing & Pick<Practice, 'length'>, now: number): Map<string, number> {
   const late = new Map<string, number>();
   if (practice.status === 'done') return late;
   blockEnds(practice, now).forEach((end, i) => {
@@ -65,21 +94,25 @@ export interface Pace {
   state: 'ahead' | 'behind' | 'onTime';
   /** Whole minutes ahead or behind; 0 when on time. */
   minutes: number;
+  /** When practice should end (ms): its start plus its length; null before Start. */
+  deadline: number | null;
 }
 
 /**
  * How far ahead of or behind its target length practice will finish at this
- * pace (PR7d), from the same projection as the late warning (`blockEnds`):
- * finished drills as they really took, the current one at least as long as
- * it has run, the rest as planned. Within half a minute either way is on time.
+ * pace (PR7d), from the same projection as the late warning (`blockEnds`),
+ * by the time of day: a late start and paused time count. Within half a
+ * minute either way is on time.
  */
-export function practicePace(practice: Pick<Practice, 'blocks' | 'status' | 'current' | 'clock' | 'length'>, now: number): Pace {
+export function practicePace(practice: Timing & Pick<Practice, 'length'>, now: number): Pace {
   const ends = blockEnds(practice, now).filter((e): e is number => e !== null);
   const finish = ends.length > 0 ? Math.max(...ends) : 0;
   const spare = practice.length - finish;
   const minutes = Math.round(Math.abs(spare));
-  if (minutes === 0) return { state: 'onTime', minutes: 0 };
-  return { state: spare > 0 ? 'ahead' : 'behind', minutes };
+  const start = practice.status === 'live' ? practiceStart(practice) : null;
+  const deadline = start === null ? null : start + practice.length * 60_000;
+  if (minutes === 0) return { state: 'onTime', minutes: 0, deadline };
+  return { state: spare > 0 ? 'ahead' : 'behind', minutes, deadline };
 }
 
 /** True when any drill still in the plan needs the full court (PR4). */
@@ -278,10 +311,10 @@ const nextActive = (blocks: PracticeBlock[], after: number) => blocks.findIndex(
 type RunState = Pick<Practice, 'blocks' | 'current' | 'clock' | 'status'>;
 
 /** Starts the practice on its first block that isn't skipped, or null if every block is. */
-export function startPractice(practice: Pick<Practice, 'blocks'>, now: number): RunState | null {
+export function startPractice(practice: Pick<Practice, 'blocks'>, now: number): (RunState & Pick<Practice, 'startedAt'>) | null {
   const first = nextActive(practice.blocks, -1);
   if (first === -1) return null;
-  return { blocks: practice.blocks, status: 'live', current: first, clock: { startedAt: now, elapsed: 0 } };
+  return { blocks: practice.blocks, status: 'live', current: first, clock: { startedAt: now, elapsed: 0 }, startedAt: now };
 }
 
 export function pauseClock(practice: Pick<Practice, 'clock'>, now: number): Pick<Practice, 'clock'> {

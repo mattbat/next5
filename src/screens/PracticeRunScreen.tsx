@@ -29,7 +29,7 @@ import {
 import { usePracticeData } from '../hooks/usePracticeData';
 import { useWakeLock } from '../hooks/useWakeLock';
 import { beepPlan } from '../domain/beeps';
-import { nowPlaying as nowPlayingInfo } from '../domain/nowPlaying';
+import { nowPlaying as nowPlayingInfo, timeOfDay } from '../domain/nowPlaying';
 import { beep, leaveTrack, playTrack, setSoundOn, setTrackControls, soundOn, stopTrack, unlock } from '../practiceSound';
 import { navigate, paths } from '../router';
 import { Rating } from './PracticeScreen';
@@ -199,6 +199,7 @@ function Run({ practice, roster, drillIndex, now }: { practice: Practice; roster
           <span className="run-box-label">Practice</span>
           <span className="run-time">{pace.state === 'onTime' ? '✓' : pace.minutes}</span>
           <span className="run-sub">{pace.state === 'onTime' ? 'on time' : `min ${pace.state}`}</span>
+          {pace.deadline !== null && <span className="run-deadline">target {timeOfDay(pace.deadline)}</span>}
         </section>
       </div>
       {rotating && (

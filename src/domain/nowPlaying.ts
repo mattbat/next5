@@ -41,7 +41,7 @@ export interface NowPlayingArt {
   time: string;
   stations: NowPlayingStation[];
   /** Ahead of or behind the practice's target length (PR7d). */
-  pace: Pace;
+  pace: Omit<Pace, 'deadline'>;
   /** "Rotate 4:31 · 4:35" for rotating stations, else "Next: Layups · 8 min"; may be empty. */
   note: string;
 }
@@ -76,7 +76,7 @@ const shortCoach = (coach: string) => coach.trim().replace(/^coach\s+/i, '');
 
 /** The lock screen and watch details for the block running now. */
 export function nowPlaying(
-  practice: Pick<Practice, 'blocks' | 'current' | 'clock' | 'status' | 'length'>,
+  practice: Pick<Practice, 'blocks' | 'current' | 'clock' | 'status' | 'length'> & Partial<Pick<Practice, 'startedAt' | 'date' | 'time'>>,
   drills: DrillIndex,
   now: number,
 ): NowPlaying {
@@ -88,6 +88,7 @@ export function nowPlaying(
   const upcoming = practice.blocks.slice(practice.current + 1).filter((b) => !b.skipped);
   const active = practice.blocks.filter((b, i) => i <= practice.current || !b.skipped);
   const rotating = rotationCount(block) > 1;
+  const pace = practicePace(practice, now);
 
   const when = running ? `Ends ${timeOfDay(now + remaining)}` : `Paused · ${formatClock(remaining)} left`;
   const next = upcoming.length > 0 ? `Next: ${names(upcoming[0]!)}` : 'Last drill';
@@ -106,7 +107,7 @@ export function nowPlaying(
     album: rotating ? `${header} · rotate every ${rotationLength(block)}` : header,
     art: {
       header,
-      pace: practicePace(practice, now),
+      pace: { state: pace.state, minutes: pace.minutes },
       label: running ? 'ENDS' : 'PAUSED · LEFT',
       time: running ? shortTime(now + remaining) : formatClock(remaining),
       stations: block.stations.map((s) => ({

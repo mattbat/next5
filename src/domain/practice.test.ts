@@ -255,38 +255,95 @@ describe('ahead or behind the target length (PR7d)', () => {
     blocks: [block('b1', 8, [station('warm')]), block('b2', 10, [station('shoot')]), block('b3', 10, [station('close')])],
   });
   const live = (changes: Partial<Practice>) => practice({ ...plan, status: 'live', current: 0, clock: { startedAt: 0, elapsed: 0 }, ...changes });
+  const pace = (p: Practice, now: number) => {
+    const { state, minutes } = practicePace(p, now);
+    return { state, minutes };
+  };
 
   it('is ahead by the spare minutes in the plan', () => {
-    expect(practicePace(plan, 0)).toEqual({ state: 'ahead', minutes: 2 });
+    expect(practicePace(plan, 0)).toEqual({ state: 'ahead', minutes: 2, deadline: null });
   });
 
   it('falls behind as a drill runs over, and catches up when one is cut short', () => {
     // 13 minutes into the 8-minute warm-up: the plan now ends at 35.
-    expect(practicePace(live({}), 13 * 60_000)).toEqual({ state: 'behind', minutes: 3 });
+    expect(pace(live({}), 13 * 60_000)).toEqual({ state: 'behind', minutes: 3 });
     // The warm-up took 6 minutes: 6 + 10 + 10 = 26, four to spare.
     const quick = live({ current: 1, blocks: [{ ...plan.blocks[0]!, actualSeconds: 360 }, ...plan.blocks.slice(1)] });
-    expect(practicePace(quick, 0)).toEqual({ state: 'ahead', minutes: 4 });
+    expect(pace(quick, 0)).toEqual({ state: 'ahead', minutes: 4 });
   });
 
   it('is on time within half a minute', () => {
-    expect(practicePace({ ...plan, length: 28 }, 0)).toEqual({ state: 'onTime', minutes: 0 });
-    expect(practicePace(live({ length: 28 }), 8 * 60_000 + 20_000)).toEqual({ state: 'onTime', minutes: 0 });
+    expect(pace({ ...plan, length: 28 }, 0)).toEqual({ state: 'onTime', minutes: 0 });
+    expect(pace(live({ length: 28 }), 8 * 60_000 + 20_000)).toEqual({ state: 'onTime', minutes: 0 });
   });
 
   it('counts a skipped drill as time saved', () => {
     const skipped = { ...plan, blocks: plan.blocks.map((b) => (b.id === 'b3' ? { ...b, skipped: true } : b)) };
-    expect(practicePace(skipped, 0)).toEqual({ state: 'ahead', minutes: 12 });
+    expect(pace(skipped, 0)).toEqual({ state: 'ahead', minutes: 12 });
+  });
+
+  describe('by the time of day', () => {
+    // Planned for 6:00 PM on Dec 1; 30 minutes of gym time, 28 planned.
+    const six = new Date(2026, 11, 1, 18, 0).getTime();
+    const min = 60_000;
+    const booked = (changes: Partial<Practice>) =>
+      live({ date: '2026-12-01', time: '18:00', startedAt: six, clock: { startedAt: six, elapsed: 0 }, ...changes });
+
+    it('counts paused time against you', () => {
+      // Paused 3 minutes into the warm-up, at 6:03; now 6:09, still paused.
+      const paused = booked({ clock: { startedAt: null, elapsed: 3 * min } });
+      // Ends at 6:09 + 5 left + 20 = 6:34, four past 6:30.
+      expect(practicePace(paused, six + 9 * min)).toEqual({ state: 'behind', minutes: 4, deadline: six + 30 * min });
+      // The late warning agrees: the last drill won't fit.
+      expect([...lateBlocks(paused, six + 9 * min)]).toEqual([['b3', 4]]);
+      // Without the start time (a practice started before it was kept), the pause doesn't count.
+      expect(pace({ ...paused, startedAt: undefined }, six + 9 * min)).toEqual({ state: 'ahead', minutes: 2 });
+    });
+
+    it('counts a late start against the planned start time', () => {
+      // Start tapped at 6:05: 6:05 + 28 = 6:33, three past the 6:30 end of the booking.
+      const late = booked({ startedAt: six + 5 * min, clock: { startedAt: six + 5 * min, elapsed: 0 } });
+      expect(practicePace(late, six + 5 * min)).toEqual({ state: 'behind', minutes: 3, deadline: six + 30 * min });
+    });
+
+    it('counts from when Start was tapped if that’s far from the planned time, or none was set', () => {
+      const later = six + 3 * 60 * min;
+      const moved = booked({ startedAt: later, clock: { startedAt: later, elapsed: 0 } });
+      expect(practicePace(moved, later)).toEqual({ state: 'ahead', minutes: 2, deadline: later + 30 * min });
+      expect(practicePace({ ...moved, time: '' }, later).deadline).toBe(later + 30 * min);
+    });
+
+    it('treats a drill run over as done now, and grows as time passes', () => {
+      // 12 minutes into the 8-minute warm-up at 6:12: 6:12 + 20 = 6:32.
+      expect(pace(booked({}), six + 12 * min)).toEqual({ state: 'behind', minutes: 2 });
+      expect(pace(booked({}), six + 15 * min)).toEqual({ state: 'behind', minutes: 5 });
+    });
   });
 
   it('is behind exactly when a drill is marked late (property)', () => {
     fc.assert(
       fc.property(fc.array(fc.integer({ min: 1, max: 20 }), { minLength: 1, maxLength: 8 }), fc.integer({ min: 10, max: 120 }), (minutes, length) => {
         const p = practice({ length, blocks: minutes.map((m, i) => block('b' + i, m, [station('warm')])) });
-        const pace = practicePace(p, 0);
+        const result = practicePace(p, 0);
         const total = minutes.reduce((a, b) => a + b, 0);
-        expect(pace.minutes).toBe(Math.round(Math.abs(length - total)));
-        if (pace.state === 'behind') expect(lateBlocks(p, 0).size).toBeGreaterThan(0);
-        if (lateBlocks(p, 0).size === 0) expect(pace.state).not.toBe('behind');
+        expect(result.minutes).toBe(Math.round(Math.abs(length - total)));
+        if (result.state === 'behind') expect(lateBlocks(p, 0).size).toBeGreaterThan(0);
+        if (lateBlocks(p, 0).size === 0) expect(result.state).not.toBe('behind');
+      }),
+    );
+  });
+
+  it('is never ahead after a pause than before it (property)', () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 0, max: 40 }), fc.integer({ min: 0, max: 30 }), (ranFor, pausedFor) => {
+        const six = new Date(2026, 11, 1, 18, 0).getTime();
+        const running = live({ date: '2026-12-01', time: '18:00', startedAt: six, clock: { startedAt: six, elapsed: 0 } });
+        const paused = { ...running, clock: { startedAt: null, elapsed: ranFor * 60_000 } };
+        const spare = (p: Practice, now: number) => {
+          const r = practicePace(p, now);
+          return r.state === 'behind' ? -r.minutes : r.minutes;
+        };
+        expect(spare(paused, six + (ranFor + pausedFor) * 60_000)).toBeLessThanOrEqual(spare(running, six + ranFor * 60_000));
       }),
     );
   });

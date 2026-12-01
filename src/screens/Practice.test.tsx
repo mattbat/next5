@@ -189,6 +189,9 @@ describe('a practice from plan to review (PR1, PR4–PR10)', () => {
     await user.click(screen.getByRole('button', { name: 'Start practice' }));
     expect(await screen.findByRole('heading', { name: 'Block 1 of 3', level: 1 })).toBeInTheDocument();
     expect(screen.getByRole('timer')).toHaveTextContent(/^(9:00|8:5\d)$/);
+    // When Start was tapped is kept, so pace goes by the time of day (PR7d).
+    expect((await db.practices.toArray())[0]!.startedAt).toBeGreaterThan(Date.now() - 60_000);
+    expect(screen.getByRole('region', { name: 'Practice' })).toHaveTextContent(/target \d+:\d\d [AP]M/);
     expect(screen.getByRole('region', { name: 'Up next' })).toHaveTextContent('Closeouts + Form shooting · 8 min');
     await user.click(screen.getByRole('button', { name: 'Pause' }));
     expect(await screen.findByText('Paused')).toBeInTheDocument();

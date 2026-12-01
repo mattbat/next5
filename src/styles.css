@@ -2512,6 +2512,13 @@ textarea:focus {
   font-weight: 600;
 }
 
+.run-deadline {
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
 .run-pace.ahead {
   background: var(--in-bg);
 }
@@ -2529,11 +2536,13 @@ textarea:focus {
 }
 
 .run-pace.ahead .run-sub,
+.run-pace.ahead .run-deadline,
 .run-pace.ahead .run-box-label {
   color: var(--in-text);
 }
 
 .run-pace.behind .run-sub,
+.run-pace.behind .run-deadline,
 .run-pace.behind .run-box-label {
   color: var(--out-text);
 }
