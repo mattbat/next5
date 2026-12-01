@@ -73,7 +73,7 @@ export function setSoundSettings(change: Partial<SoundSettings>): void {
   if (change.volume) write(VOLUME_KEY, change.volume);
   if (change.whenLocked !== undefined) write(LOCKED_KEY, change.whenLocked ? 'on' : 'off');
   // A track already playing keeps its old sound; make it again with the new one.
-  if (wanted) playTrack(wanted.events.map((e) => ({ ...e, at: e.at - Date.now() })));
+  if (wanted) remake(wanted);
 }
 
 /** What happened the last time sound was played, for Diagnostics. */
@@ -86,7 +86,41 @@ let element: HTMLAudioElement | null = null;
 let unlocked = false;
 let objectUrl: string | null = null;
 /** The track that should be playing, with each beep's time on the clock (ms since 1970). */
-let wanted: { events: BeepEvent[] } | null = null;
+let wanted: Wanted | null = null;
+
+/**
+ * What the lock screen and an Apple Watch show while the track plays
+ * (Media Session): the drill, the next one, and a bar counting down the block.
+ */
+export interface NowPlaying {
+  /** The drill now, e.g. "Post work + Guard work". */
+  title: string;
+  /** e.g. "Next: Layups · 8 min". */
+  artist: string;
+  /** e.g. "Block 2 of 6". */
+  album: string;
+  /** Seconds the block has run when the track starts. */
+  elapsed: number;
+  /** The block's length in seconds. */
+  length: number;
+}
+
+interface Wanted {
+  /** Each beep's time on the clock (ms since 1970). */
+  events: BeepEvent[];
+  info?: NowPlaying;
+  /** When the track was made (ms since 1970). */
+  madeAt: number;
+}
+
+/** Makes the wanted track again from now. */
+function remake(w: Wanted): void {
+  const gone = Date.now() - w.madeAt;
+  playTrack(
+    w.events.map((e) => ({ ...e, at: e.at - Date.now() })),
+    w.info && { ...w.info, elapsed: w.info.elapsed + gone / 1000 },
+  );
+}
 let playingTrack = false;
 /** The element holds the timer track (playing, or about to). */
 let currentIsTrack = false;
@@ -180,24 +214,26 @@ export function trackPlaying(): boolean {
   return playingTrack;
 }
 
-/** Plays `events` (ms from now) as one track, when "Beep when locked" is on. */
-export function playTrack(events: BeepEvent[]): void {
+/**
+ * Plays `events` (ms from now) as one track, when "Beep when locked" is on,
+ * with `info` on the lock screen and watch.
+ */
+export function playTrack(events: BeepEvent[], info?: NowPlaying): void {
   const { whenLocked, style, volume } = soundSettings();
   const ahead = events.filter((e) => e.at > 0);
   if (!soundOn() || !whenLocked || ahead.length === 0) {
     stopTrack();
     return;
   }
-  wanted = { events: ahead.map((e) => ({ ...e, at: Date.now() + e.at })) };
+  wanted = { events: ahead.map((e) => ({ ...e, at: Date.now() + e.at })), info, madeAt: Date.now() };
   start(encodeWav(renderBeeps(ahead, style, volume)), 'Practice timer', true);
-  setLockScreenTitle();
+  showNowPlaying(info);
 }
 
 /** Makes the track again from now, if one should be playing and isn't. */
 function resumeTrack(): void {
   if (!wanted || playingTrack) return;
-  const events = wanted.events.map((e) => ({ ...e, at: e.at - Date.now() }));
-  playTrack(events);
+  remake(wanted);
 }
 
 /** Stops the timer track: paused, over time, or off the run screen. */
@@ -209,13 +245,19 @@ export function stopTrack(): void {
   element?.pause();
 }
 
-function setLockScreenTitle(): void {
+function showNowPlaying(info: NowPlaying | undefined): void {
   try {
-    if ('mediaSession' in navigator && typeof MediaMetadata !== 'undefined') {
-      navigator.mediaSession.metadata = new MediaMetadata({ title: 'Practice timer', artist: 'next5' });
+    if (!('mediaSession' in navigator) || typeof MediaMetadata === 'undefined') return;
+    const session = navigator.mediaSession;
+    session.metadata = new MediaMetadata(
+      info ? { title: info.title, artist: info.artist, album: info.album } : { title: 'Practice timer', artist: 'next5' },
+    );
+    // The bar runs the length of the block, so its "-4:32" is the time left.
+    if (info && info.length > 0) {
+      session.setPositionState?.({ duration: info.length, position: Math.min(info.elapsed, info.length), playbackRate: 1 });
     }
   } catch {
-    // No lock screen title.
+    // No lock screen details.
   }
 }
 

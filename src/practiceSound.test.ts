@@ -156,4 +156,26 @@ describe('the timer track, to beep when locked (PR7c)', () => {
     await flush();
     expect(sound.soundStatus()).toMatch(/^Locked test: played/);
   });
+
+  it('shows the drill, the next one and the time left on the lock screen and watch', async () => {
+    const setPositionState = vi.fn();
+    const mediaSession = { metadata: null as unknown, setPositionState };
+    vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { mediaSession }));
+    vi.stubGlobal(
+      'MediaMetadata',
+      class {
+        constructor(public init: object) {}
+      },
+    );
+    const info = { title: 'Layups', artist: 'Next: Shell drill · 8 min', album: 'Block 2 of 5', elapsed: 90, length: 600 };
+    sound.playTrack(plan, info);
+    await flush();
+    expect((mediaSession.metadata as { init: object }).init).toEqual({ title: 'Layups', artist: 'Next: Shell drill · 8 min', album: 'Block 2 of 5' });
+    expect(setPositionState).toHaveBeenLastCalledWith({ duration: 600, position: 90, playbackRate: 1 });
+
+    // Made again later (a new sound): the bar picks up where the block is now.
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 30_000);
+    sound.setSoundSettings({ style: 'whistle' });
+    expect(setPositionState).toHaveBeenLastCalledWith({ duration: 600, position: expect.closeTo(120, 0) as number, playbackRate: 1 });
+  });
 });

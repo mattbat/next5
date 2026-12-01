@@ -115,12 +115,18 @@ describe('rotating stations (PR4b)', () => {
         { at: 5 * 60_000, count: 2 },
         { at: 10 * 60_000, count: 1 },
         { at: 11 * 60_000, count: 3 },
-      ]),
+      ], {
+        title: 'Post work + Guard work',
+        artist: 'Last drill',
+        album: 'Block 1 of 1 · rotate every 6:00',
+        elapsed: 60,
+        length: 12 * 60,
+      }),
     );
     // Paused: nothing left to beep. Ticking clock alone doesn't remake it.
     const calls = vi.mocked(playTrack).mock.calls.length;
     await user.click(screen.getByRole('button', { name: 'Pause' }));
-    await waitFor(() => expect(playTrack).toHaveBeenLastCalledWith([]));
+    await waitFor(() => expect(playTrack).toHaveBeenLastCalledWith([], expect.objectContaining({ elapsed: 60 })));
     expect(vi.mocked(playTrack).mock.calls.length).toBe(calls + 1);
     unmount();
     expect(stopTrack).toHaveBeenCalled();

@@ -18,6 +18,7 @@ import {
   resumeClock,
   rotationAt,
   rotationEnds,
+  rotationLength,
   rotatingGroupLabel,
   skipBlock,
   stationPlayerNames,
@@ -28,7 +29,7 @@ import {
 import { usePracticeData } from '../hooks/usePracticeData';
 import { useWakeLock } from '../hooks/useWakeLock';
 import { beepPlan } from '../domain/beeps';
-import { beep, playTrack, setSoundOn, soundOn, stopTrack, unlock } from '../practiceSound';
+import { beep, playTrack, setSoundOn, soundOn, stopTrack, unlock, type NowPlaying } from '../practiceSound';
 import { navigate, paths } from '../router';
 import { Rating } from './PracticeScreen';
 
@@ -117,9 +118,28 @@ function Run({ practice, roster, drillIndex, now }: { practice: Practice; roster
   // With "Beep when locked" on, the rest of the block plays as one track with
   // the beeps on it, so they come even when the phone is locked (PR7c). It is
   // made again whenever the clock or the block changes.
-  const trackKey = JSON.stringify([sound, block.id, block.minutes, block.added, block.rotate, block.stations.length, practice.clock]);
+  const drillNames = (b: typeof block) => b.stations.map((s) => drillName(drillIndex, s.drillId)).join(' + ');
+  const nowPlaying: NowPlaying = {
+    title: drillNames(block),
+    artist: upcoming.length > 0 ? `Next: ${drillNames(upcoming[0]!)} · ${upcoming[0]!.minutes} min` : 'Last drill',
+    album: `Block ${position} of ${active.length}${rotating ? ` · rotate every ${rotationLength(block)}` : ''}`,
+    elapsed: elapsed / 1000,
+    length: block.minutes * 60,
+  };
+  const trackKey = JSON.stringify([
+    sound,
+    block.id,
+    block.minutes,
+    block.added,
+    block.rotate,
+    block.stations.length,
+    practice.clock,
+    nowPlaying.title,
+    nowPlaying.artist,
+    nowPlaying.album,
+  ]);
   useEffect(() => {
-    if (sound) playTrack(beepPlan(practice, now()));
+    if (sound) playTrack(beepPlan(practice, now()), nowPlaying);
     else stopTrack();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- trackKey covers what the plan reads.
   }, [trackKey]);
