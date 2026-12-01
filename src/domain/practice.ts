@@ -60,6 +60,28 @@ export function lateBlocks(practice: Pick<Practice, 'blocks' | 'status' | 'curre
   return late;
 }
 
+/** Whether practice is set to finish before, after or on its target length (PR7d). */
+export interface Pace {
+  state: 'ahead' | 'behind' | 'onTime';
+  /** Whole minutes ahead or behind; 0 when on time. */
+  minutes: number;
+}
+
+/**
+ * How far ahead of or behind its target length practice will finish at this
+ * pace (PR7d), from the same projection as the late warning (`blockEnds`):
+ * finished drills as they really took, the current one at least as long as
+ * it has run, the rest as planned. Within half a minute either way is on time.
+ */
+export function practicePace(practice: Pick<Practice, 'blocks' | 'status' | 'current' | 'clock' | 'length'>, now: number): Pace {
+  const ends = blockEnds(practice, now).filter((e): e is number => e !== null);
+  const finish = ends.length > 0 ? Math.max(...ends) : 0;
+  const spare = practice.length - finish;
+  const minutes = Math.round(Math.abs(spare));
+  if (minutes === 0) return { state: 'onTime', minutes: 0 };
+  return { state: spare > 0 ? 'ahead' : 'behind', minutes };
+}
+
 /** True when any drill still in the plan needs the full court (PR4). */
 export function needsFullCourt(practice: Pick<Practice, 'blocks'>, drills: DrillIndex): boolean {
   return activeBlocks(practice).some((b) => b.stations.some((s) => drills.get(s.drillId)?.court === 'full'));

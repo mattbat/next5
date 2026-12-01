@@ -23,6 +23,7 @@ const art = {
   header: 'Block 2 of 6',
   label: 'ENDS',
   time: '4:40',
+  pace: { state: 'behind' as const, minutes: 5 },
   stations: [
     { drill: 'Post work', who: 'Sam' },
     { drill: 'Guard work with a very long name that will not fit', who: '' },
@@ -42,6 +43,8 @@ describe('the lock screen album art (PR7c)', () => {
     expect(texts).toEqual(
       expect.arrayContaining(['Block 2 of 6', 'ENDS', '4:40', 'Sam ', 'Post work', 'Next: Layups · 8 min']),
     );
+    // How far behind, without a sign: the box's colour and words say which.
+    expect(texts).toEqual(expect.arrayContaining(['5m', 'BEHIND']));
     // Too long for the card: cut with "…".
     expect(texts.find((t) => t.startsWith('Guard work'))).toMatch(/^Guard work with a very.*…$/);
   });
@@ -59,6 +62,16 @@ describe('the lock screen album art (PR7c)', () => {
     const texts = fakeCanvas();
     await drawArt({ ...art, stations: [{ drill: 'Dynamic warm-up', who: 'Sam' }] });
     expect(texts).toEqual(expect.arrayContaining(['Sam', 'Dynamic warm-up']));
+  });
+
+  it('shows ahead, and on time with a tick', async () => {
+    let texts = fakeCanvas();
+    await drawArt({ ...art, pace: { state: 'ahead', minutes: 3 } });
+    expect(texts).toEqual(expect.arrayContaining(['3m', 'AHEAD']));
+    vi.restoreAllMocks();
+    texts = fakeCanvas();
+    await drawArt({ ...art, pace: { state: 'onTime', minutes: 0 } });
+    expect(texts).toEqual(expect.arrayContaining(['✓', 'ON TIME']));
   });
 
   it('gives no art where the phone can’t draw', async () => {

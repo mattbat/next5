@@ -5,6 +5,7 @@ import {
   addMinute,
   blockEnds,
   lateBlocks,
+  practicePace,
   parseEquipment,
   undoRun,
   withUndo,
@@ -245,6 +246,49 @@ describe('running over the target length (PR4a)', () => {
     expect(blockEnds(live, 11 * 60_000)).toEqual([12, 23, 28, 32]);
     expect([...lateBlocks(live, 11 * 60_000)]).toEqual([['b4', 2]]);
     expect(lateBlocks({ ...live, status: 'done' }, 11 * 60_000).size).toBe(0);
+  });
+});
+
+describe('ahead or behind the target length (PR7d)', () => {
+  const plan = practice({
+    length: 30,
+    blocks: [block('b1', 8, [station('warm')]), block('b2', 10, [station('shoot')]), block('b3', 10, [station('close')])],
+  });
+  const live = (changes: Partial<Practice>) => practice({ ...plan, status: 'live', current: 0, clock: { startedAt: 0, elapsed: 0 }, ...changes });
+
+  it('is ahead by the spare minutes in the plan', () => {
+    expect(practicePace(plan, 0)).toEqual({ state: 'ahead', minutes: 2 });
+  });
+
+  it('falls behind as a drill runs over, and catches up when one is cut short', () => {
+    // 13 minutes into the 8-minute warm-up: the plan now ends at 35.
+    expect(practicePace(live({}), 13 * 60_000)).toEqual({ state: 'behind', minutes: 3 });
+    // The warm-up took 6 minutes: 6 + 10 + 10 = 26, four to spare.
+    const quick = live({ current: 1, blocks: [{ ...plan.blocks[0]!, actualSeconds: 360 }, ...plan.blocks.slice(1)] });
+    expect(practicePace(quick, 0)).toEqual({ state: 'ahead', minutes: 4 });
+  });
+
+  it('is on time within half a minute', () => {
+    expect(practicePace({ ...plan, length: 28 }, 0)).toEqual({ state: 'onTime', minutes: 0 });
+    expect(practicePace(live({ length: 28 }), 8 * 60_000 + 20_000)).toEqual({ state: 'onTime', minutes: 0 });
+  });
+
+  it('counts a skipped drill as time saved', () => {
+    const skipped = { ...plan, blocks: plan.blocks.map((b) => (b.id === 'b3' ? { ...b, skipped: true } : b)) };
+    expect(practicePace(skipped, 0)).toEqual({ state: 'ahead', minutes: 12 });
+  });
+
+  it('is behind exactly when a drill is marked late (property)', () => {
+    fc.assert(
+      fc.property(fc.array(fc.integer({ min: 1, max: 20 }), { minLength: 1, maxLength: 8 }), fc.integer({ min: 10, max: 120 }), (minutes, length) => {
+        const p = practice({ length, blocks: minutes.map((m, i) => block('b' + i, m, [station('warm')])) });
+        const pace = practicePace(p, 0);
+        const total = minutes.reduce((a, b) => a + b, 0);
+        expect(pace.minutes).toBe(Math.round(Math.abs(length - total)));
+        if (pace.state === 'behind') expect(lateBlocks(p, 0).size).toBeGreaterThan(0);
+        if (lateBlocks(p, 0).size === 0) expect(pace.state).not.toBe('behind');
+      }),
+    );
   });
 });
 

@@ -16,8 +16,10 @@ import {
   remainingMs,
   rotationCount,
   rotationEnds,
+  practicePace,
   rotationLength,
   type DrillIndex,
+  type Pace,
 } from './practice';
 
 export interface NowPlayingStation {
@@ -33,11 +35,13 @@ export interface NowPlayingStation {
 export interface NowPlayingArt {
   /** "Block 2 of 6". */
   header: string;
-  /** Above the time: "ENDS", or "PAUSED · TIME LEFT". */
+  /** Above the time: "ENDS", or "PAUSED · LEFT". */
   label: string;
   /** "4:35" (when it ends), or "3:12" (left, while paused). */
   time: string;
   stations: NowPlayingStation[];
+  /** Ahead of or behind the practice's target length (PR7d). */
+  pace: Pace;
   /** "Rotate 4:31 · 4:35" for rotating stations, else "Next: Layups · 8 min"; may be empty. */
   note: string;
 }
@@ -72,7 +76,7 @@ const shortCoach = (coach: string) => coach.trim().replace(/^coach\s+/i, '');
 
 /** The lock screen and watch details for the block running now. */
 export function nowPlaying(
-  practice: Pick<Practice, 'blocks' | 'current' | 'clock'>,
+  practice: Pick<Practice, 'blocks' | 'current' | 'clock' | 'status' | 'length'>,
   drills: DrillIndex,
   now: number,
 ): NowPlaying {
@@ -102,7 +106,8 @@ export function nowPlaying(
     album: rotating ? `${header} · rotate every ${rotationLength(block)}` : header,
     art: {
       header,
-      label: running ? 'ENDS' : 'PAUSED · TIME LEFT',
+      pace: practicePace(practice, now),
+      label: running ? 'ENDS' : 'PAUSED · LEFT',
       time: running ? shortTime(now + remaining) : formatClock(remaining),
       stations: block.stations.map((s) => ({
         drill: drillName(drills, s.drillId),

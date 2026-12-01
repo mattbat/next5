@@ -11,6 +11,12 @@ const PAD = 32;
 const ICON = 48;
 const ACCENT = '#ff9a4a';
 const DIM = 'rgba(255,255,255,0.75)';
+const BOX = 172;
+const PACE = {
+  ahead: { fill: '#16a34a', word: 'AHEAD' },
+  behind: { fill: '#e11d48', word: 'BEHIND' },
+  onTime: { fill: 'rgba(255,255,255,0.22)', word: 'ON TIME' },
+} as const;
 const FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
 
 let icon: Promise<HTMLImageElement | null> | null = null;
@@ -55,6 +61,11 @@ export async function drawArt(art: NowPlayingArt): Promise<string | undefined> {
     return ctx.measureText(fitted).width;
   };
 
+  const measure = (text: string, px: number, weight: number) => {
+    ctx.font = `${weight} ${px}px ${FONT}`;
+    return ctx.measureText(text).width;
+  };
+
   // The court-blue background of the app icon.
   const bg = ctx.createLinearGradient(0, 0, SIZE, SIZE);
   bg.addColorStop(0, '#1f3a80');
@@ -76,9 +87,26 @@ export async function drawArt(art: NowPlayingArt): Promise<string | undefined> {
   }
   line(art.header, PAD, PAD + 34, 36, 700, DIM, width - ICON - 16);
 
-  // The time, big: when it ends, or what's left while paused.
-  line(art.label, PAD, 130, 34, 800, DIM);
-  line(art.time, PAD, 238, 112, 800, ACCENT);
+  // The time, big: when it ends, or what's left while paused. Shrunk if it
+  // would run into the pace box.
+  const timeRoom = SIZE - PAD - BOX - 16 - PAD;
+  line(art.label, PAD, 130, 34, 800, DIM, timeRoom);
+  const timeSize = Math.min(112, Math.floor((112 * timeRoom) / Math.max(1, measure(art.time, 112, 800))));
+  line(art.time, PAD, 238, timeSize, 800, ACCENT, timeRoom);
+
+  // The practice's pace (PR7d): a big coloured box beside the time.
+  const tone = PACE[art.pace.state];
+  const boxX = SIZE - PAD - BOX;
+  ctx.fillStyle = tone.fill;
+  ctx.beginPath();
+  ctx.roundRect(boxX, 126, BOX, 124, 22);
+  ctx.fill();
+  ctx.textAlign = 'center';
+  // Minutes on top (no + or −: the colour and word say which way), then AHEAD or BEHIND.
+  const big = art.pace.state === 'onTime' ? '✓' : art.pace.minutes >= 100 ? '99+' : `${art.pace.minutes}m`;
+  line(big, boxX + BOX / 2, 204, 76, 900, '#ffffff', BOX - 16);
+  line(tone.word, boxX + BOX / 2, 240, 30, 900, '#ffffff', BOX - 12);
+  ctx.textAlign = 'left';
 
   // One line per station: coach in bold, then the drill.
   const room = art.note ? 430 : 490;
@@ -86,10 +114,6 @@ export async function drawArt(art: NowPlayingArt): Promise<string | undefined> {
   const size = shown.length <= 1 ? 62 : shown.length <= 3 ? 52 : 44;
   const step = Math.min(size * 1.4, (room - 262) / Math.max(1, shown.length + (shown.length < art.stations.length ? 1 : 0)));
   let y = 262 + size;
-  const measure = (text: string, px: number, weight: number) => {
-    ctx.font = `${weight} ${px}px ${FONT}`;
-    return ctx.measureText(text).width;
-  };
   // One station has room to put the coach and the drill on lines of their own.
   const single = art.stations.length === 1 && art.stations[0]!.who !== '';
   if (single) {

@@ -170,7 +170,7 @@ describe('the timer track, to beep when locked (PR7c)', () => {
       setActionHandler: (action: string, h: (() => void) | null) => handlers.set(action, h),
     };
     const shown = () => (mediaSession.metadata as { init: Record<string, unknown> } | null)?.init;
-    const art = { header: 'Block 2 of 5', label: 'ENDS', time: '4:40', stations: [{ drill: 'Layups', who: 'Sam' }], note: '' };
+    const art = { header: 'Block 2 of 5', label: 'ENDS', time: '4:40', pace: { state: 'onTime' as const, minutes: 0 }, stations: [{ drill: 'Layups', who: 'Sam' }], note: '' };
     const info = {
       title: 'Layups',
       artist: 'Ends 4:40 PM · Next: Shell drill',
@@ -239,7 +239,7 @@ describe('the timer track, to beep when locked (PR7c)', () => {
       const post = await notices();
       post.mockClear();
       const info = { title: 'Layups', artist: '', upNext: 'Next: Shell drill · 8 min', album: '', elapsed: 0, length: 120 };
-      sound.playTrack(plan, { ...info, art: { header: '', label: '', time: '', stations: [], note: '' } });
+      sound.playTrack(plan, { ...info, art: { header: '', label: '', time: '', pace: { state: 'onTime' as const, minutes: 0 }, stations: [], note: '' } });
       await flush();
       element().dispatchEvent(new Event('ended'));
       expect(post).toHaveBeenCalledWith({
@@ -255,7 +255,7 @@ describe('the timer track, to beep when locked (PR7c)', () => {
 
     it('keeps the app awake after time up, so the watch’s ⏭ still works', async () => {
       const info = { title: 'Layups', artist: 'Ends 4:40 PM · Next: Shell drill', upNext: 'Next: Shell drill · 8 min', album: '', elapsed: 0, length: 120 };
-      sound.playTrack(plan, { ...info, art: { header: '', label: 'ENDS', time: '4:40', stations: [], note: '' } });
+      sound.playTrack(plan, { ...info, art: { header: '', label: 'ENDS', time: '4:40', pace: { state: 'onTime' as const, minutes: 0 }, stations: [], note: '' } });
       await flush();
       element().dispatchEvent(new Event('ended'));
       await flush();
@@ -282,7 +282,7 @@ describe('the timer track, to beep when locked (PR7c)', () => {
       post.mockClear();
       const info = { title: 'Layups', artist: '', upNext: 'Last drill', album: '', elapsed: 0, length: 120 };
       const start = Date.now();
-      sound.playTrack(plan, { ...info, art: { header: '', label: '', time: '', stations: [], note: '' } });
+      sound.playTrack(plan, { ...info, art: { header: '', label: '', time: '', pace: { state: 'onTime' as const, minutes: 0 }, stations: [], note: '' } });
       await flush();
       // Progress before the mark: nothing yet.
       vi.spyOn(Date, 'now').mockReturnValue(start + 59_000);

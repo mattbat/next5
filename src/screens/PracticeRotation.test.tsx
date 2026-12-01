@@ -157,4 +157,18 @@ describe('rotating stations (PR4b)', () => {
     await act(async () => controls.next());
     await waitFor(async () => expect((await db.practices.get(id))!.status).toBe('done'));
   });
+
+  it('shows the whole practice ahead of or behind its target beside the drill (PR7d)', async () => {
+    // One 12-minute block for a 15-minute practice: 3 minutes to spare.
+    const id = await setUp({ status: 'live', current: 0, clock: { startedAt: 0, elapsed: 0 }, length: 15 });
+    let t = 60_000;
+    render(<PracticeRunScreen practiceId={id} now={() => t} />);
+    const pace = await screen.findByRole('region', { name: 'Practice' });
+    expect(pace).toHaveTextContent('3min ahead');
+    expect(pace).toHaveClass('ahead');
+    // 17 minutes into the 12-minute block: 2 behind.
+    t = 17 * 60_000;
+    await waitFor(() => expect(pace).toHaveTextContent('2min behind'));
+    expect(pace).toHaveClass('behind');
+  });
 });

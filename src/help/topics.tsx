@@ -682,7 +682,7 @@ export const TOPICS: Topic[] = [
         <p>
           <b>Start practice</b> shows a big countdown for the current drill, with its coaching points and who’s in each
           group. <b>Pause</b>, <b>+1 min</b>, <b>Skip</b> and <b>Next</b> do what they say. It beeps at one minute left and
-          at zero, keeps the screen on, and keeps time even if you close the app. Tap 👍 or 👎 on a drill as you go. Tapped the wrong button? <b>↶ Undo</b> under the timer puts it back, and the timer screen warns you when you’re running late.
+          at zero, keeps the screen on, and keeps time even if you close the app. Beside the countdown, <b>Practice</b> shows how many minutes ahead (green) or behind (red) the whole practice will finish at this pace. Tap 👍 or 👎 on a drill as you go. Tapped the wrong button? <b>↶ Undo</b> under the timer puts it back, and the timer screen warns you when you’re running late.
         </p>
         <Tip>
           The beeps use the phone’s media volume, so they play with the silent switch on, and they keep coming with the

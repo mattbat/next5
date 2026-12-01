@@ -14,6 +14,7 @@ import {
   lateBlocks,
   nextBlock,
   pauseClock,
+  practicePace,
   remainingMs,
   resumeClock,
   rotationAt,
@@ -87,6 +88,8 @@ function Run({ practice, roster, drillIndex, now }: { practice: Practice; roster
   const position = practice.current + 1;
   // Drills that won't finish within the target length at this pace (PR4a).
   const late = lateBlocks(practice, now());
+  // Ahead of or behind the practice's target length (PR7d).
+  const pace = practicePace(practice, now());
   const lateNames = practice.blocks
     .filter((b) => late.has(b.id))
     .map((b) => b.stations.map((s) => drillName(drillIndex, s.drillId)).join(' + '));
@@ -183,18 +186,27 @@ function Run({ practice, roster, drillIndex, now }: { practice: Practice; roster
       />
       {wake.failed && <p className="hint">The screen may lock during practice. Keep the phone awake in Settings → Display & Brightness.</p>}
 
-      <section className={`run-clock ${remaining < 0 ? 'over' : remaining <= 60_000 ? 'soon' : ''}`} aria-label="Time left">
-        <span className="run-time" role="timer" aria-live="off">
-          {formatClock(remaining)}
-        </span>
-        <span className="run-sub">{running ? (remaining < 0 ? 'Over time' : 'left') : 'Paused'}</span>
-        {rotating && (
-          <span className={`run-rotation ${rotation.index < rotation.count - 1 && rotation.remaining <= 30_000 ? 'soon' : ''}`}>
-            Rotation {rotation.index + 1} of {rotation.count}
-            {rotation.index < rotation.count - 1 ? ` · rotate in ${formatClock(rotation.remaining)}` : ' · last one'}
+      {/* This drill's countdown beside the whole practice's pace (PR7d). */}
+      <div className="run-duo">
+        <section className={`run-box run-clock ${remaining < 0 ? 'over' : remaining <= 60_000 ? 'soon' : ''}`} aria-label="Time left">
+          <span className="run-box-label">Drill</span>
+          <span className="run-time" role="timer" aria-live="off">
+            {formatClock(remaining)}
           </span>
-        )}
-      </section>
+          <span className="run-sub">{running ? (remaining < 0 ? 'Over time' : 'left') : 'Paused'}</span>
+        </section>
+        <section className={`run-box run-pace ${pace.state}`} aria-label="Practice">
+          <span className="run-box-label">Practice</span>
+          <span className="run-time">{pace.state === 'onTime' ? '✓' : pace.minutes}</span>
+          <span className="run-sub">{pace.state === 'onTime' ? 'on time' : `min ${pace.state}`}</span>
+        </section>
+      </div>
+      {rotating && (
+        <p className={`run-rotation ${rotation.index < rotation.count - 1 && rotation.remaining <= 30_000 ? 'soon' : ''}`}>
+          Rotation {rotation.index + 1} of {rotation.count}
+          {rotation.index < rotation.count - 1 ? ` · rotate in ${formatClock(rotation.remaining)}` : ' · last one'}
+        </p>
+      )}
 
       <div className="run-controls">
         <button type="button" className="btn secondary" onClick={() => pauseOrResume(running)}>
