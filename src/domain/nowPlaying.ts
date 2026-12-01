@@ -50,6 +50,8 @@ export interface NowPlaying {
   /** e.g. "Block 2 of 6 · rotate every 4:00". Not shown on the watch. */
   album: string;
   art: NowPlayingArt;
+  /** "Next: Layups · 8 min", or "Last drill": for the time's up notification. */
+  upNext: string;
   /** Seconds the block has run. */
   elapsed: number;
   /** The block's length in seconds. */
@@ -96,6 +98,7 @@ export function nowPlaying(
   return {
     title: names(block),
     artist: `${when} · ${next}`,
+    upNext: upcoming.length > 0 ? `${next} · ${upcoming[0]!.minutes} min` : next,
     album: rotating ? `${header} · rotate every ${rotationLength(block)}` : header,
     art: {
       header,

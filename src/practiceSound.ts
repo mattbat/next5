@@ -19,6 +19,7 @@
 import { beepsLength, encodeWav, renderBeeps, type BeepEvent, type BeepStyle, type BeepVolume } from './domain/beeps';
 import type { NowPlaying } from './domain/nowPlaying';
 import { drawArt } from './nowPlayingArt';
+import { postNotice, type Notice } from './timerNotice';
 
 export type { NowPlaying };
 
@@ -109,6 +110,8 @@ function remake(w: Wanted): void {
   );
 }
 let playingTrack = false;
+/** The notification to post when the playing track ends at time up. */
+let endNotice: Notice | null = null;
 /** The element holds the timer track (playing, or about to). */
 let currentIsTrack = false;
 
@@ -124,6 +127,9 @@ function audio(): HTMLAudioElement | null {
   element.addEventListener('ended', () => {
     if (currentIsTrack) wanted = null;
     playingTrack = false;
+    // The track ends just after the time-up beeps: tell the watch.
+    if (endNotice) void postNotice(endNotice);
+    endNotice = null;
   });
   if (typeof document !== 'undefined') {
     document.addEventListener('visibilitychange', () => {
@@ -163,6 +169,7 @@ function start(bytes: Uint8Array<ArrayBuffer>, what: string, track: boolean): vo
   a.src = url;
   a.loop = false;
   playingTrack = false;
+  endNotice = null;
   currentIsTrack = track;
   try {
     const played = a.play() as Promise<void> | undefined;
@@ -216,6 +223,8 @@ export function playTrack(events: BeepEvent[], info?: NowPlaying): void {
   }
   wanted = { events: ahead.map((e) => ({ ...e, at: Date.now() + e.at })), info, madeAt: Date.now() };
   start(encodeWav(renderBeeps(ahead, style, volume)), 'Practice timer', true);
+  const timeUp = ahead.at(-1)!;
+  if (info && timeUp.count === 3) endNotice = { title: `Time’s up: ${info.title}`, body: info.upNext, at: Date.now() + timeUp.at };
   showNowPlaying(info);
 }
 
@@ -228,6 +237,7 @@ function resumeTrack(): void {
 /** Stops the timer track: paused, over time, or off the run screen. */
 export function stopTrack(): void {
   wanted = null;
+  endNotice = null;
   playingTrack = false;
   if (!currentIsTrack) return;
   currentIsTrack = false;
@@ -352,4 +362,5 @@ export function testLockedBeep(seconds = 10): void {
     { at: (seconds + 5) * 1000 + beepsLength(style, 1) * 1000, count: 3 },
   ];
   start(encodeWav(renderBeeps(events, style, volume)), 'Locked test', false);
+  endNotice = { title: 'Test: time’s up', body: 'This is how next5 taps your watch.', at: Date.now() + events[1]!.at };
 }

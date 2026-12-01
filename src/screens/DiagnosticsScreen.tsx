@@ -5,6 +5,7 @@ import { BEEP_STYLES, BEEP_VOLUMES } from '../domain/beeps';
 import { lastError } from '../errorLog';
 import { setSoundSettings, soundSettings, soundStatus, testBeep, testLockedBeep, type SoundSettings } from '../practiceSound';
 import { paths } from '../router';
+import { noticeState, noticeStatus, setNotices, type NoticeState } from '../timerNotice';
 import { appHeight, isStandalone } from '../viewport';
 
 function safeAreaInsets() {
@@ -35,6 +36,13 @@ function describeLastError(): string {
   return `${e.message} (from ${e.source}, ${e.shown ? 'shown' : 'not shown'}, ${when})`;
 }
 
+const NOTICE_LABEL: Record<NoticeState, string> = {
+  unsupported: 'not available (needs the Home Screen app, iOS 16.4+)',
+  off: 'off',
+  on: 'on',
+  blocked: 'blocked in iPhone Settings',
+};
+
 function audioSession(): string {
   const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
   return session ? `available, ${session.type}` : 'not available (sound still plays as media)';
@@ -44,6 +52,7 @@ function audioSession(): string {
 function SoundCheck({ onPlayed }: { onPlayed: () => void }) {
   const [settings, setSettings] = useState(soundSettings);
   const [note, setNote] = useState<string | null>(null);
+  const [notices, setNoticeState] = useState(noticeState);
   const change = (c: Partial<SoundSettings>) => {
     setSoundSettings(c);
     setSettings(soundSettings());
@@ -62,7 +71,25 @@ function SoundCheck({ onPlayed }: { onPlayed: () => void }) {
         <input type="checkbox" role="switch" checked={settings.whenLocked} onChange={(e) => change({ whenLocked: e.target.checked })} />
         <span className="switch" aria-hidden />
       </label>
+      {notices !== 'unsupported' && (
+        <label className="toggle-label">
+          <span>Tap my Apple Watch when time’s up</span>
+          <input
+            type="checkbox"
+            role="switch"
+            checked={notices === 'on'}
+            disabled={notices === 'blocked'}
+            onChange={(e) => void setNotices(e.target.checked).then(setNoticeState)}
+          />
+          <span className="switch" aria-hidden />
+        </label>
+      )}
       <p className="hint">
+        {notices === 'blocked'
+          ? 'Notifications for next5 are off in iPhone Settings → Notifications. Turn them on there to tap your watch. '
+          : notices === 'unsupported'
+            ? 'To tap your Apple Watch when time’s up, open next5 from its Home Screen icon (iOS 16.4 or later). '
+            : 'A watch only taps for notifications, so with this on, next5 sends one when the time-up beeps finish. It reaches the watch while the phone is locked. '}
         Plays through the phone’s media volume, so it beeps even with the silent switch on. To beep when locked, the
         practice screen plays the drill as one silent track with the beeps in it: it shows on the lock screen as
         “Practice timer” and pauses music from other apps. Turn it off to keep your music playing; it then beeps only
@@ -97,7 +124,9 @@ function SoundCheck({ onPlayed }: { onPlayed: () => void }) {
         className="btn secondary wide"
         onClick={() => {
           testLockedBeep(10);
-          setNote('Lock the phone now. One beep in 10 seconds, then three beeps 5 seconds later.');
+          setNote(
+            `Lock the phone now. One beep in 10 seconds, then three beeps 5 seconds later${notices === 'on' ? ', then a notification on your watch' : ''}.`,
+          );
           played();
         }}
       >
@@ -131,6 +160,7 @@ function readings(): [string, string][] {
     ['Screen wake lock available', 'wakeLock' in navigator ? 'yes' : 'no'],
     ['Audio session (plays on silent)', audioSession()],
     ['Last sound', soundStatus()],
+    ['Time’s up notification', `${NOTICE_LABEL[noticeState()]}; last: ${noticeStatus()}`],
     ['User agent', navigator.userAgent],
   ];
 }

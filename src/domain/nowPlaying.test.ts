@@ -39,6 +39,7 @@ describe('nowPlaying (PR7c)', () => {
     expect(info).toEqual({
       title: 'Post work + Guard work',
       artist: 'Ends 4:40 PM · Next: Shell drill',
+      upNext: 'Next: Shell drill · 8 min',
       album: 'Block 1 of 2',
       art: {
         header: 'Block 1 of 2',
@@ -59,6 +60,7 @@ describe('nowPlaying (PR7c)', () => {
   it('shows the time left while paused, and the last drill', () => {
     const info = nowPlaying({ blocks, current: 2, clock: { startedAt: null, elapsed: 5 * 60_000 + 12_000 } }, drills, at430);
     expect(info.artist).toBe('Paused · 2:48 left · Last drill');
+    expect(info.upNext).toBe('Last drill');
     expect(info.art).toMatchObject({ label: 'PAUSED · TIME LEFT', time: '2:48' });
     expect(info.art.note).toBe('');
     expect(info.album).toBe('Block 3 of 3');

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The real drawing needs a canvas, which the tests don't have (nowPlayingArt.test.ts covers it).
+vi.mock('./timerNotice', () => ({ postNotice: vi.fn(() => Promise.resolve(true)) }));
 vi.mock('./nowPlayingArt', () => ({ drawArt: (art: { stations: { drill: string }[] }) => Promise.resolve(`data:art/${art.stations[0]!.drill}`) }));
 
 /** A stand-in for the <audio> element: plays at once, or refuses like an iPhone without a tap. */
@@ -170,7 +171,15 @@ describe('the timer track, to beep when locked (PR7c)', () => {
     };
     const shown = () => (mediaSession.metadata as { init: Record<string, unknown> } | null)?.init;
     const art = { header: 'Block 2 of 5', label: 'ENDS', time: '4:40', stations: [{ drill: 'Layups', who: 'Sam' }], note: '' };
-    const info = { title: 'Layups', artist: 'Ends 4:40 PM · Next: Shell drill', album: 'Block 2 of 5', art, elapsed: 90, length: 600 };
+    const info = {
+      title: 'Layups',
+      artist: 'Ends 4:40 PM · Next: Shell drill',
+      upNext: 'Next: Shell drill · 8 min',
+      album: 'Block 2 of 5',
+      art,
+      elapsed: 90,
+      length: 600,
+    };
 
     beforeEach(() => {
       handlers.clear();
@@ -220,6 +229,35 @@ describe('the timer track, to beep when locked (PR7c)', () => {
       sound.leaveTrack();
       expect(handlers.get('nexttrack')).toBeNull();
       expect(mediaSession.metadata).toBeNull();
+    });
+  });
+
+  describe('time’s up notification for the watch', () => {
+    const notices = async () => vi.mocked((await import('./timerNotice')).postNotice);
+
+    it('is posted when the track ends after the time-up beeps', async () => {
+      const post = await notices();
+      post.mockClear();
+      const info = { title: 'Layups', artist: '', upNext: 'Next: Shell drill · 8 min', album: '', elapsed: 0, length: 120 };
+      sound.playTrack(plan, { ...info, art: { header: '', label: '', time: '', stations: [], note: '' } });
+      await flush();
+      element().dispatchEvent(new Event('ended'));
+      expect(post).toHaveBeenCalledWith({ title: 'Time’s up: Layups', body: 'Next: Shell drill · 8 min', at: expect.any(Number) as number });
+      // Only once.
+      element().dispatchEvent(new Event('ended'));
+      expect(post).toHaveBeenCalledTimes(1);
+    });
+
+    it('isn’t posted for a track stopped early, and the locked test posts its own', async () => {
+      const post = await notices();
+      post.mockClear();
+      sound.playTrack(plan);
+      sound.stopTrack();
+      element().dispatchEvent(new Event('ended'));
+      expect(post).not.toHaveBeenCalled();
+      sound.testLockedBeep(10);
+      element().dispatchEvent(new Event('ended'));
+      expect(post).toHaveBeenCalledWith(expect.objectContaining({ title: 'Test: time’s up' }));
     });
   });
 });

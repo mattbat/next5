@@ -686,7 +686,7 @@ export const TOPICS: Topic[] = [
         </p>
         <Tip>
           The beeps use the phone’s media volume, so they play with the silent switch on, and they keep coming with the
-          phone locked. While it’s locked, the lock screen and an Apple Watch show the drill, when it ends and what’s next, and the watch’s ⏯ and ⏭ buttons pause the clock and go to the next drill. Pick the sound and volume, or test it, in <b>Settings → Diagnostics</b>. Beeping when locked
+          phone locked. While it’s locked, the lock screen and an Apple Watch show the drill, when it ends and what’s next, and the watch’s ⏯ and ⏭ buttons pause the clock and go to the next drill. Turn on <b>Tap my Apple Watch when time’s up</b> there to get a notification on your wrist when a drill ends. Pick the sound and volume, or test it, in <b>Settings → Diagnostics</b>. Beeping when locked
           pauses music from other apps; turn it off there to keep your music playing.
         </Tip>
         <h2>Afterwards</h2>
