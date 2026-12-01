@@ -21,16 +21,17 @@ afterEach(() => vi.restoreAllMocks());
 
 const art = {
   header: 'Block 2 of 6',
+  label: 'ENDS',
+  time: '4:40',
   stations: [
-    { drill: 'Post work', who: 'Coach Sam' },
+    { drill: 'Post work', who: 'Sam' },
     { drill: 'Guard work with a very long name that will not fit', who: '' },
   ],
-  footer: 'Ends 4:40 PM',
   note: 'Next: Layups · 8 min',
 };
 
 describe('the lock screen album art (PR7c)', () => {
-  it('draws next5, the block, each station and its coach, and when it ends', async () => {
+  it('draws the block, when it ends, and each station as coach then drill', async () => {
     // jsdom has no images to load, so the icon is left out.
     vi.spyOn(globalThis, 'Image').mockImplementation(function (this: { set src(v: string) }) {
       const img = { onerror: null as null | (() => void), onload: null, set src(_: string) { queueMicrotask(() => img.onerror?.()); } };
@@ -39,18 +40,25 @@ describe('the lock screen album art (PR7c)', () => {
     const texts = fakeCanvas();
     expect(await drawArt(art)).toBe('data:image/png;base64,ART');
     expect(texts).toEqual(
-      expect.arrayContaining(['next5', 'Block 2 of 6', 'Post work', 'Coach Sam', 'Ends 4:40 PM', 'Next: Layups · 8 min']),
+      expect.arrayContaining(['Block 2 of 6', 'ENDS', '4:40', 'Sam ', 'Post work', 'Next: Layups · 8 min']),
     );
     // Too long for the card: cut with "…".
     expect(texts.find((t) => t.startsWith('Guard work'))).toMatch(/^Guard work with a very.*…$/);
   });
 
-  it('says how many more stations there are past four', async () => {
+  it('shows three stations and how many more when there are more than four', async () => {
     const texts = fakeCanvas();
     const many = { ...art, stations: Array.from({ length: 6 }, (_, i) => ({ drill: `Drill ${i + 1}`, who: '' })) };
     await drawArt(many);
-    expect(texts).toContain('+ 2 more');
-    expect(texts).not.toContain('Drill 5');
+    expect(texts).toContain('+ 3 more');
+    expect(texts).toContain('Drill 3');
+    expect(texts).not.toContain('Drill 4');
+  });
+
+  it('gives one station’s coach and drill a line each', async () => {
+    const texts = fakeCanvas();
+    await drawArt({ ...art, stations: [{ drill: 'Dynamic warm-up', who: 'Sam' }] });
+    expect(texts).toEqual(expect.arrayContaining(['Sam', 'Dynamic warm-up']));
   });
 
   it('gives no art where the phone can’t draw', async () => {

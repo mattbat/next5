@@ -1,13 +1,16 @@
 /**
  * The album art for the practice timer track (PR7c): a 512 × 512 card in the
- * app's colors with the next5 icon, the block, each station with its coach,
- * and when the drill ends. Shown on the lock screen and Apple Watch.
+ * app's colors, in type big enough for a watch: the block, when the drill
+ * ends, one line per station (coach, then drill), and the rotation times or
+ * what's next, with the next5 icon small in a corner.
  */
 import type { NowPlayingArt } from './domain/nowPlaying';
 
 const SIZE = 512;
-const PAD = 36;
+const PAD = 32;
+const ICON = 48;
 const ACCENT = '#ff9a4a';
+const DIM = 'rgba(255,255,255,0.75)';
 const FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
 
 let icon: Promise<HTMLImageElement | null> | null = null;
@@ -44,6 +47,13 @@ export async function drawArt(art: NowPlayingArt): Promise<string | undefined> {
   }
   if (!ctx) return undefined;
   const width = SIZE - 2 * PAD;
+  const line = (text: string, x: number, y: number, size: number, weight: number, color: string, room = width) => {
+    ctx.font = `${weight} ${size}px ${FONT}`;
+    ctx.fillStyle = color;
+    const fitted = fit(ctx, text, room);
+    ctx.fillText(fitted, x, y);
+    return ctx.measureText(fitted).width;
+  };
 
   // The court-blue background of the app icon.
   const bg = ctx.createLinearGradient(0, 0, SIZE, SIZE);
@@ -51,68 +61,55 @@ export async function drawArt(art: NowPlayingArt): Promise<string | undefined> {
   bg.addColorStop(1, '#0b1636');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, SIZE, SIZE);
+  ctx.textBaseline = 'alphabetic';
+  ctx.textAlign = 'left';
 
-  // Header: icon, "next5", and the block.
+  // Top: the block, with the next5 icon small in the corner.
   const img = await loadIcon();
-  let x = PAD;
   if (img) {
     ctx.save();
     ctx.beginPath();
-    ctx.roundRect(PAD, PAD, 56, 56, 12);
+    ctx.roundRect(SIZE - PAD - ICON, PAD, ICON, ICON, 10);
     ctx.clip();
-    ctx.drawImage(img, PAD, PAD, 56, 56);
+    ctx.drawImage(img, SIZE - PAD - ICON, PAD, ICON, ICON);
     ctx.restore();
-    x += 68;
   }
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#ffffff';
-  ctx.font = `800 34px ${FONT}`;
-  ctx.fillText('next5', x, PAD + 28);
-  ctx.textAlign = 'right';
-  ctx.fillStyle = 'rgba(255,255,255,0.75)';
-  ctx.font = `600 26px ${FONT}`;
-  ctx.fillText(art.header, SIZE - PAD, PAD + 28);
-  ctx.textAlign = 'left';
+  line(art.header, PAD, PAD + 34, 36, 700, DIM, width - ICON - 16);
 
-  // Stations: drill, then who's coaching it. Fewer stations get bigger type.
-  const shown = art.stations.slice(0, 4);
-  const big = shown.length === 1 ? 48 : shown.length === 2 ? 38 : 30;
-  const small = Math.round(big * 0.7);
-  const rowGap = shown.length === 1 ? 0 : 18;
-  const rowHeight = big + (shown.some((s) => s.who) ? small + 8 : 0);
-  const top = 130;
-  const room = 360 - top;
-  let y = top + Math.max(0, (room - shown.length * rowHeight - (shown.length - 1) * rowGap) / 2);
-  ctx.textBaseline = 'top';
-  for (const s of shown) {
-    ctx.fillStyle = '#ffffff';
-    ctx.font = `700 ${big}px ${FONT}`;
-    ctx.fillText(fit(ctx, s.drill, width), PAD, y);
-    if (s.who) {
-      ctx.fillStyle = 'rgba(255,255,255,0.72)';
-      ctx.font = `500 ${small}px ${FONT}`;
-      ctx.fillText(fit(ctx, s.who, width), PAD, y + big + 8);
-    }
-    y += rowHeight + rowGap;
-  }
-  if (art.stations.length > shown.length) {
-    ctx.fillStyle = 'rgba(255,255,255,0.72)';
-    ctx.font = `500 22px ${FONT}`;
-    ctx.fillText(`+ ${art.stations.length - shown.length} more`, PAD, Math.min(y, 360));
-  }
+  // The time, big: when it ends, or what's left while paused.
+  line(art.label, PAD, 130, 34, 800, DIM);
+  line(art.time, PAD, 238, 112, 800, ACCENT);
 
-  // Footer: when it ends, and the rotations or what's next.
-  ctx.fillStyle = 'rgba(255,255,255,0.18)';
-  ctx.fillRect(PAD, 380, width, 2);
-  ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = ACCENT;
-  ctx.font = `800 44px ${FONT}`;
-  ctx.fillText(fit(ctx, art.footer, width), PAD, 438);
-  if (art.note) {
-    ctx.fillStyle = 'rgba(255,255,255,0.8)';
-    ctx.font = `500 24px ${FONT}`;
-    ctx.fillText(fit(ctx, art.note, width), PAD, 478);
+  // One line per station: coach in bold, then the drill.
+  const room = art.note ? 430 : 490;
+  const shown = art.stations.slice(0, art.stations.length > 4 ? 3 : 4);
+  const size = shown.length <= 1 ? 62 : shown.length <= 3 ? 52 : 44;
+  const step = Math.min(size * 1.4, (room - 262) / Math.max(1, shown.length + (shown.length < art.stations.length ? 1 : 0)));
+  let y = 262 + size;
+  const measure = (text: string, px: number, weight: number) => {
+    ctx.font = `${weight} ${px}px ${FONT}`;
+    return ctx.measureText(text).width;
+  };
+  // One station has room to put the coach and the drill on lines of their own.
+  const single = art.stations.length === 1 && art.stations[0]!.who !== '';
+  if (single) {
+    const s = art.stations[0]!;
+    line(s.who, PAD, y, size, 800, '#ffffff');
+    const px = Math.max(40, Math.min(size, Math.floor((size * width) / measure(s.drill, size, 600))));
+    line(s.drill, PAD, y + size * 1.15, px, 600, DIM);
   }
+  for (const s of single ? [] : shown) {
+    // A long line gets smaller type, down to three quarters, before it's cut.
+    const who = s.who ? `${s.who} ` : '';
+    const full = measure(who, size, 800) + measure(s.drill, size, s.who ? 500 : 800);
+    const px = full > width ? Math.max(Math.round(size * 0.75), Math.floor((size * width) / full)) : size;
+    const used = who ? line(who, PAD, y, px, 800, '#ffffff') : 0;
+    line(s.drill, PAD + used, y, px, s.who ? 500 : 800, s.who ? DIM : '#ffffff', width - used);
+    y += step;
+  }
+  if (shown.length < art.stations.length) line(`+ ${art.stations.length - shown.length} more`, PAD, y, 36, 600, DIM);
+
+  if (art.note) line(art.note, PAD, SIZE - PAD, 34, 600, DIM);
 
   try {
     return canvas.toDataURL('image/png');

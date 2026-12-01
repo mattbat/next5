@@ -42,11 +42,13 @@ describe('nowPlaying (PR7c)', () => {
       album: 'Block 1 of 2',
       art: {
         header: 'Block 1 of 2',
+        label: 'ENDS',
+        time: '4:40',
+        // "Coach Sam" is just "Sam" on the art; with no coach, the group.
         stations: [
-          { drill: 'Post work', who: 'Coach Sam' },
+          { drill: 'Post work', who: 'Sam' },
           { drill: 'Guard work', who: 'Team B' },
         ],
-        footer: 'Ends 4:40 PM',
         note: 'Next: Shell drill · 8 min',
       },
       elapsed: 180,
@@ -57,7 +59,7 @@ describe('nowPlaying (PR7c)', () => {
   it('shows the time left while paused, and the last drill', () => {
     const info = nowPlaying({ blocks, current: 2, clock: { startedAt: null, elapsed: 5 * 60_000 + 12_000 } }, drills, at430);
     expect(info.artist).toBe('Paused · 2:48 left · Last drill');
-    expect(info.art.footer).toBe('Paused · 2:48 left');
+    expect(info.art).toMatchObject({ label: 'PAUSED · TIME LEFT', time: '2:48' });
     expect(info.art.note).toBe('');
     expect(info.album).toBe('Block 3 of 3');
   });
@@ -66,9 +68,9 @@ describe('nowPlaying (PR7c)', () => {
     const rotating = [block('r', 12, [station('post', 'Coach Sam'), station('guard'), station('lay', '', 'custom')], { rotate: true })];
     const info = nowPlaying({ blocks: rotating, current: 0, clock: { startedAt: at430, elapsed: 0 } }, drills, at430 + 60_000);
     expect(info.album).toBe('Block 1 of 1 · rotate every 4:00');
-    expect(info.art.note).toBe('Rotate at 4:34 PM, 4:38 PM');
+    expect(info.art.note).toBe('Rotate 4:34 · 4:38');
     // Groups move between stations, so only coaches are named.
-    expect(info.art.stations.map((s) => s.who)).toEqual(['Coach Sam', '', '']);
+    expect(info.art.stations.map((s) => s.who)).toEqual(['Sam', '', '']);
     const paused = nowPlaying({ blocks: rotating, current: 0, clock: { startedAt: null, elapsed: 60_000 } }, drills, at430);
     expect(paused.art.note).toBe('Rotate every 4:00');
   });

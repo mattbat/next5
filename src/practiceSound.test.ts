@@ -169,7 +169,7 @@ describe('the timer track, to beep when locked (PR7c)', () => {
       setActionHandler: (action: string, h: (() => void) | null) => handlers.set(action, h),
     };
     const shown = () => (mediaSession.metadata as { init: Record<string, unknown> } | null)?.init;
-    const art = { header: 'Block 2 of 5', stations: [{ drill: 'Layups', who: 'Coach Sam' }], footer: 'Ends 4:40 PM', note: '' };
+    const art = { header: 'Block 2 of 5', label: 'ENDS', time: '4:40', stations: [{ drill: 'Layups', who: 'Sam' }], note: '' };
     const info = { title: 'Layups', artist: 'Ends 4:40 PM · Next: Shell drill', album: 'Block 2 of 5', art, elapsed: 90, length: 600 };
 
     beforeEach(() => {

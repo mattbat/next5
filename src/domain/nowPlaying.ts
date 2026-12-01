@@ -22,18 +22,23 @@ import {
 
 export interface NowPlayingStation {
   drill: string;
-  /** The coach, or the group when no coach is set; may be empty. */
+  /** The coach without "Coach" ("Sam"), or the group when no coach is set; may be empty. */
   who: string;
 }
 
-/** The album art: a card with the stations and their coaches. */
+/**
+ * The album art: big type so it reads on a watch. The time first, then one
+ * line per station, coach then drill.
+ */
 export interface NowPlayingArt {
   /** "Block 2 of 6". */
   header: string;
+  /** Above the time: "ENDS", or "PAUSED · TIME LEFT". */
+  label: string;
+  /** "4:35" (when it ends), or "3:12" (left, while paused). */
+  time: string;
   stations: NowPlayingStation[];
-  /** "Ends 4:35 PM", or "Paused · 3:12 left". */
-  footer: string;
-  /** "Rotate at 4:31 PM, 4:35 PM", for rotating stations. */
+  /** "Rotate 4:31 · 4:35" for rotating stations, else "Next: Layups · 8 min"; may be empty. */
   note: string;
 }
 
@@ -57,6 +62,12 @@ export function timeOfDay(ms: number): string {
   return formatTime(`${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`);
 }
 
+/** "4:35": the time of day without AM or PM, for the art. */
+const shortTime = (ms: number) => timeOfDay(ms).replace(/\s*[AP]M$/, '');
+
+/** "Sam" from "Coach Sam". */
+const shortCoach = (coach: string) => coach.trim().replace(/^coach\s+/i, '');
+
 /** The lock screen and watch details for the block running now. */
 export function nowPlaying(
   practice: Pick<Practice, 'blocks' | 'current' | 'clock'>,
@@ -79,7 +90,7 @@ export function nowPlaying(
     ? rotationEnds(block)
         .slice(0, -1)
         .filter((end) => end > elapsed)
-        .map((end) => timeOfDay(now + end - elapsed))
+        .map((end) => now + end - elapsed)
     : [];
 
   return {
@@ -88,14 +99,15 @@ export function nowPlaying(
     album: rotating ? `${header} · rotate every ${rotationLength(block)}` : header,
     art: {
       header,
+      label: running ? 'ENDS' : 'PAUSED · TIME LEFT',
+      time: running ? shortTime(now + remaining) : formatClock(remaining),
       stations: block.stations.map((s) => ({
         drill: drillName(drills, s.drillId),
-        who: s.coach.trim() || (rotating || s.group === 'custom' ? '' : groupLabel(s.group)),
+        who: shortCoach(s.coach) || (rotating || s.group === 'custom' ? '' : groupLabel(s.group)),
       })),
-      footer: when,
       note: rotating
         ? rotations.length > 0
-          ? `Rotate at ${rotations.join(', ')}`
+          ? `Rotate ${rotations.map(shortTime).join(' · ')}`
           : `Rotate every ${rotationLength(block)}`
         : upcoming.length > 0
           ? `${next} · ${upcoming[0]!.minutes} min`
