@@ -6,16 +6,18 @@ import { App } from '../App';
 import { db } from '../data/db';
 import { createDemoTeam, createDrill, createPractice, editPractice } from '../data/repo';
 import type { Practice } from '../data/types';
-import { beep } from '../practiceSound';
+import { beep, playTrack, stopTrack } from '../practiceSound';
 import { paths } from '../router';
 import { PracticeRunScreen } from './PracticeRunScreen';
 
-vi.mock('../practiceSound', () => ({ beep: vi.fn(), unlock: vi.fn(), soundOn: () => true, setSoundOn: vi.fn() }));
+vi.mock('../practiceSound', () => ({ beep: vi.fn(), unlock: vi.fn(), soundOn: () => true, setSoundOn: vi.fn(), playTrack: vi.fn(), stopTrack: vi.fn() }));
 
 beforeEach(async () => {
   await Promise.all([db.teams.clear(), db.players.clear(), db.games.clear(), db.drills.clear(), db.practices.clear()]);
   localStorage.clear();
   vi.mocked(beep).mockClear();
+  vi.mocked(playTrack).mockClear();
+  vi.mocked(stopTrack).mockClear();
 });
 
 async function goTo(hash: string) {
@@ -100,5 +102,27 @@ describe('rotating stations (PR4b)', () => {
     expect(screen.queryByText(/Rotation/)).not.toBeInTheDocument();
     expect(screen.getByText('Coach Sam · Team A · Half court')).toBeInTheDocument();
     expect(beep).not.toHaveBeenCalled();
+  });
+
+  it('hands the rest of the block to the timer track, so it beeps when locked (PR7c)', async () => {
+    const user = userEvent.setup();
+    const id = await setUp({ status: 'live', current: 0, clock: { startedAt: 0, elapsed: 0 } });
+    await editPractice(id, (p) => ({ blocks: p.blocks.map((b) => ({ ...b, rotate: true })) }));
+    const t = 60_000;
+    const { unmount } = render(<PracticeRunScreen practiceId={id} now={() => t} />);
+    await waitFor(() =>
+      expect(playTrack).toHaveBeenLastCalledWith([
+        { at: 5 * 60_000, count: 2 },
+        { at: 10 * 60_000, count: 1 },
+        { at: 11 * 60_000, count: 3 },
+      ]),
+    );
+    // Paused: nothing left to beep. Ticking clock alone doesn't remake it.
+    const calls = vi.mocked(playTrack).mock.calls.length;
+    await user.click(screen.getByRole('button', { name: 'Pause' }));
+    await waitFor(() => expect(playTrack).toHaveBeenLastCalledWith([]));
+    expect(vi.mocked(playTrack).mock.calls.length).toBe(calls + 1);
+    unmount();
+    expect(stopTrack).toHaveBeenCalled();
   });
 });

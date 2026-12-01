@@ -1,64 +1,256 @@
 /**
- * Beeps for the practice timer (PR7). iPhone Safari only plays sound after
- * a tap, so `unlock()` runs on the run screen's first tap. iPhones don't
- * vibrate for web apps; phones that can, also vibrate.
+ * Sounds for the practice timer (PR7, PR7c).
+ *
+ * Why it's built this way, from what an iPhone does:
+ * - Web Audio follows the ring/silent switch, so a phone on silent never
+ *   beeped. Sound now plays through an <audio> element, which plays as media
+ *   (like a video) and uses the media volume, whatever the switch says.
+ * - An iPhone only lets a page play sound once it has been tapped (a full
+ *   tap, not just touching down). `unlock()` runs on taps on the practice
+ *   screens and plays a moment of silence; after that the same element may
+ *   play again without a tap.
+ * - While the phone is locked the app's code doesn't run, so it can't start
+ *   a beep. With "Beep when locked" on, the rest of the block is rendered as
+ *   one track, silent until each beep, and played from the start. iPhones keep
+ *   playing media when locked, so the beeps come on time. It shows on the
+ *   lock screen as "Practice timer", and pauses music from other apps.
+ * Phones that can vibrate (not iPhones) also vibrate.
  */
+import { beepsLength, encodeWav, renderBeeps, type BeepEvent, type BeepStyle, type BeepVolume } from './domain/beeps';
 
 const SOUND_KEY = 'next5.practiceSound';
+const STYLE_KEY = 'next5.beepStyle';
+const VOLUME_KEY = 'next5.beepVolume';
+const LOCKED_KEY = 'next5.beepWhenLocked';
 
-let context: AudioContext | null = null;
-
-export function soundOn(): boolean {
+function read(key: string): string | null {
   try {
-    return localStorage.getItem(SOUND_KEY) !== 'off';
+    return localStorage.getItem(key);
   } catch {
-    return true;
+    return null;
   }
 }
 
-export function setSoundOn(on: boolean): void {
+function write(key: string, value: string): void {
   try {
-    localStorage.setItem(SOUND_KEY, on ? 'on' : 'off');
+    localStorage.setItem(key, value);
   } catch {
     // Not remembered; it still applies now.
   }
 }
 
-/** Prepares sound; call from a tap. */
-export function unlock(): void {
-  try {
-    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!Ctx) return;
-    context ??= new Ctx();
-    if (context.state === 'suspended') void context.resume();
-  } catch {
-    context = null;
+export function soundOn(): boolean {
+  return read(SOUND_KEY) !== 'off';
+}
+
+export function setSoundOn(on: boolean): void {
+  write(SOUND_KEY, on ? 'on' : 'off');
+  if (!on) stopTrack();
+}
+
+export interface SoundSettings {
+  style: BeepStyle;
+  volume: BeepVolume;
+  /** Play the block as one track, so it beeps with the phone locked. */
+  whenLocked: boolean;
+}
+
+const STYLES: BeepStyle[] = ['beep', 'whistle', 'chime', 'buzzer'];
+const VOLUMES: BeepVolume[] = ['soft', 'medium', 'loud'];
+
+export function soundSettings(): SoundSettings {
+  const style = read(STYLE_KEY) as BeepStyle;
+  const volume = read(VOLUME_KEY) as BeepVolume;
+  return {
+    style: STYLES.includes(style) ? style : 'beep',
+    volume: VOLUMES.includes(volume) ? volume : 'loud',
+    whenLocked: read(LOCKED_KEY) !== 'off',
+  };
+}
+
+export function setSoundSettings(change: Partial<SoundSettings>): void {
+  if (change.style) write(STYLE_KEY, change.style);
+  if (change.volume) write(VOLUME_KEY, change.volume);
+  if (change.whenLocked !== undefined) write(LOCKED_KEY, change.whenLocked ? 'on' : 'off');
+  // A track already playing keeps its old sound; make it again with the new one.
+  if (wanted) playTrack(wanted.events.map((e) => ({ ...e, at: e.at - Date.now() })));
+}
+
+/** What happened the last time sound was played, for Diagnostics. */
+let lastResult = 'nothing played yet';
+export function soundStatus(): string {
+  return lastResult;
+}
+
+let element: HTMLAudioElement | null = null;
+let unlocked = false;
+let objectUrl: string | null = null;
+/** The track that should be playing, with each beep's time on the clock (ms since 1970). */
+let wanted: { events: BeepEvent[] } | null = null;
+let playingTrack = false;
+/** The element holds the timer track (playing, or about to). */
+let currentIsTrack = false;
+
+function audio(): HTMLAudioElement | null {
+  if (element) return element;
+  if (typeof Audio === 'undefined') return null;
+  element = new Audio();
+  element.preload = 'auto';
+  // iOS stops the track for a phone call or another app's sound, or from the lock screen controls.
+  element.addEventListener('pause', () => {
+    if (element?.paused) playingTrack = false;
+  });
+  element.addEventListener('ended', () => {
+    if (currentIsTrack) wanted = null;
+    playingTrack = false;
+  });
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') resumeTrack();
+    });
+  }
+  return element;
+}
+
+/** Play sound as media (Safari 17+), so the silent switch doesn't mute it. */
+function asMedia(): void {
+  const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+  if (session && session.type !== 'playback') {
+    try {
+      session.type = 'playback';
+    } catch {
+      // Older iOS: the <audio> element already plays as media.
+    }
   }
 }
 
-/** One short beep, or `count` of them: 2 to rotate stations, 3 at time up. */
+function load(bytes: Uint8Array<ArrayBuffer>): string | null {
+  if (typeof URL.createObjectURL !== 'function') return null;
+  if (objectUrl) URL.revokeObjectURL(objectUrl);
+  objectUrl = URL.createObjectURL(new Blob([bytes], { type: 'audio/wav' }));
+  return objectUrl;
+}
+
+function start(bytes: Uint8Array<ArrayBuffer>, what: string, track: boolean): void {
+  const a = audio();
+  const url = load(bytes);
+  if (!a || !url) {
+    lastResult = `${what}: this browser can’t play sound`;
+    return;
+  }
+  asMedia();
+  a.src = url;
+  a.loop = false;
+  playingTrack = false;
+  currentIsTrack = track;
+  try {
+    const played = a.play() as Promise<void> | undefined;
+    unlocked = true;
+    played
+      ?.then(() => {
+        playingTrack = track && currentIsTrack;
+        lastResult = `${what}: played at ${new Date().toLocaleTimeString()}`;
+      })
+      .catch((e: unknown) => {
+        lastResult = `${what}: blocked (${e instanceof Error ? e.name : String(e)}). Tap the screen and try again.`;
+      });
+  } catch (e) {
+    lastResult = `${what}: failed (${e instanceof Error ? e.message : String(e)})`;
+  }
+}
+
+const SILENCE = () => encodeWav(new Uint8Array(800).fill(128));
+
+/**
+ * Lets this page play sound from now on; call it from a tap. It also
+ * restarts the timer track if the phone stopped it.
+ */
+export function unlock(): void {
+  asMedia();
+  if (wanted && !playingTrack) {
+    resumeTrack();
+    return;
+  }
+  if (unlocked || playingTrack) return;
+  start(SILENCE(), 'Getting sound ready', false);
+}
+
+/** True while the block's track is playing, so the beeps are already on it. */
+export function trackPlaying(): boolean {
+  return playingTrack;
+}
+
+/** Plays `events` (ms from now) as one track, when "Beep when locked" is on. */
+export function playTrack(events: BeepEvent[]): void {
+  const { whenLocked, style, volume } = soundSettings();
+  const ahead = events.filter((e) => e.at > 0);
+  if (!soundOn() || !whenLocked || ahead.length === 0) {
+    stopTrack();
+    return;
+  }
+  wanted = { events: ahead.map((e) => ({ ...e, at: Date.now() + e.at })) };
+  start(encodeWav(renderBeeps(ahead, style, volume)), 'Practice timer', true);
+  setLockScreenTitle();
+}
+
+/** Makes the track again from now, if one should be playing and isn't. */
+function resumeTrack(): void {
+  if (!wanted || playingTrack) return;
+  const events = wanted.events.map((e) => ({ ...e, at: e.at - Date.now() }));
+  playTrack(events);
+}
+
+/** Stops the timer track: paused, over time, or off the run screen. */
+export function stopTrack(): void {
+  wanted = null;
+  playingTrack = false;
+  if (!currentIsTrack) return;
+  currentIsTrack = false;
+  element?.pause();
+}
+
+function setLockScreenTitle(): void {
+  try {
+    if ('mediaSession' in navigator && typeof MediaMetadata !== 'undefined') {
+      navigator.mediaSession.metadata = new MediaMetadata({ title: 'Practice timer', artist: 'next5' });
+    }
+  } catch {
+    // No lock screen title.
+  }
+}
+
+/**
+ * One beep, or `count` of them: 2 to rotate stations, 3 at time up. Skipped
+ * while the block's track is playing, since its beeps are already on it.
+ */
 export function beep(count = 1): void {
-  if (!soundOn()) return;
+  if (!soundOn() || playingTrack) return;
   try {
     navigator.vibrate?.(count === 1 ? 200 : count === 2 ? [200, 120, 400] : [200, 120, 200, 120, 400]);
   } catch {
     // No vibration.
   }
-  if (!context) return;
-  try {
-    for (let i = 0; i < count; i++) {
-      const at = context.currentTime + i * 0.3;
-      const osc = context.createOscillator();
-      const gain = context.createGain();
-      osc.frequency.value = i === count - 1 && count > 1 ? 1320 : 880;
-      gain.gain.setValueAtTime(0.0001, at);
-      gain.gain.exponentialRampToValueAtTime(0.4, at + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.22);
-      osc.connect(gain).connect(context.destination);
-      osc.start(at);
-      osc.stop(at + 0.25);
-    }
-  } catch {
-    // Sound unavailable.
-  }
+  const { style, volume } = soundSettings();
+  start(encodeWav(renderBeeps([{ at: 0, count }], style, volume)), `${count} beep${count === 1 ? '' : 's'}`, false);
+}
+
+/** Diagnostics: plays the chosen sound now, whether or not sound is switched on. */
+export function testBeep(count = 1): void {
+  const { style, volume } = soundSettings();
+  stopTrack();
+  start(encodeWav(renderBeeps([{ at: 0, count }], style, volume)), 'Test beep', false);
+}
+
+/**
+ * Diagnostics: a track that beeps once after `seconds` and three times after
+ * 5 more, as at one minute left and time up, to try with the phone locked.
+ */
+export function testLockedBeep(seconds = 10): void {
+  const { style, volume } = soundSettings();
+  stopTrack();
+  const events = [
+    { at: seconds * 1000, count: 1 },
+    { at: (seconds + 5) * 1000 + beepsLength(style, 1) * 1000, count: 3 },
+  ];
+  start(encodeWav(renderBeeps(events, style, volume)), 'Locked test', false);
 }

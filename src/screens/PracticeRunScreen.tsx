@@ -27,7 +27,8 @@ import {
 } from '../domain/practice';
 import { usePracticeData } from '../hooks/usePracticeData';
 import { useWakeLock } from '../hooks/useWakeLock';
-import { beep, setSoundOn, soundOn, unlock } from '../practiceSound';
+import { beepPlan } from '../domain/beeps';
+import { beep, playTrack, setSoundOn, soundOn, stopTrack, unlock } from '../practiceSound';
 import { navigate, paths } from '../router';
 import { Rating } from './PracticeScreen';
 
@@ -113,6 +114,17 @@ function Run({ practice, roster, drillIndex, now }: { practice: Practice; roster
     }
   });
 
+  // With "Beep when locked" on, the rest of the block plays as one track with
+  // the beeps on it, so they come even when the phone is locked (PR7c). It is
+  // made again whenever the clock or the block changes.
+  const trackKey = JSON.stringify([sound, block.id, block.minutes, block.added, block.rotate, block.stations.length, practice.clock]);
+  useEffect(() => {
+    if (sound) playTrack(beepPlan(practice, now()));
+    else stopTrack();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- trackKey covers what the plan reads.
+  }, [trackKey]);
+  useEffect(() => stopTrack, []);
+
   // Every timer button can be undone, in case of a wrong tap (PR7a).
   const act = (label: string, change: (p: Practice) => Partial<Practice> | null, then?: () => void) =>
     void editPractice(practice.id, (p) => withUndo(p, label, change(p))).then(then);
@@ -126,7 +138,7 @@ function Run({ practice, roster, drillIndex, now }: { practice: Practice; roster
   const skip = () => act('Skip', (p) => skipBlock(p, now()), last ? toReview : undefined);
 
   return (
-    <main className="screen with-footer practice-run" onPointerDown={unlock}>
+    <main className="screen with-footer practice-run" onClick={unlock} onTouchEnd={unlock}>
       <TopBar
         title={`Block ${position} of ${active.length}`}
         back={paths.practice(practice.id)}

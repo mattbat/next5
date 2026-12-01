@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { BETA } from '../beta';
-import { Section, TopBar } from '../components/ui';
+import { Section, Segmented, TopBar } from '../components/ui';
+import { BEEP_STYLES, BEEP_VOLUMES } from '../domain/beeps';
 import { lastError } from '../errorLog';
+import { setSoundSettings, soundSettings, soundStatus, testBeep, testLockedBeep, type SoundSettings } from '../practiceSound';
 import { paths } from '../router';
 import { appHeight, isStandalone } from '../viewport';
 
@@ -33,6 +35,83 @@ function describeLastError(): string {
   return `${e.message} (from ${e.source}, ${e.shown ? 'shown' : 'not shown'}, ${when})`;
 }
 
+function audioSession(): string {
+  const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+  return session ? `available, ${session.type}` : 'not available (sound still plays as media)';
+}
+
+/** Practice timer sound (PR7c): which sound, how loud, whether it plays when locked, and a test. */
+function SoundCheck({ onPlayed }: { onPlayed: () => void }) {
+  const [settings, setSettings] = useState(soundSettings);
+  const [note, setNote] = useState<string | null>(null);
+  const change = (c: Partial<SoundSettings>) => {
+    setSoundSettings(c);
+    setSettings(soundSettings());
+  };
+  // The result of play() comes a moment later.
+  const played = () => window.setTimeout(onPlayed, 500);
+
+  return (
+    <Section title="Practice timer sound">
+      <div className="sound-check">
+        <Segmented label="Sound" value={settings.style} onChange={(style) => change({ style })} options={BEEP_STYLES} />
+        <Segmented label="Volume" value={settings.volume} onChange={(volume) => change({ volume })} options={BEEP_VOLUMES} />
+      </div>
+      <label className="toggle-label">
+        <span>Beep when the phone is locked</span>
+        <input type="checkbox" role="switch" checked={settings.whenLocked} onChange={(e) => change({ whenLocked: e.target.checked })} />
+        <span className="switch" aria-hidden />
+      </label>
+      <p className="hint">
+        Plays through the phone’s media volume, so it beeps even with the silent switch on. To beep when locked, the
+        practice screen plays the drill as one silent track with the beeps in it: it shows on the lock screen as
+        “Practice timer” and pauses music from other apps. Turn it off to keep your music playing; it then beeps only
+        while next5 is open.
+      </p>
+      <div className="sound-check-buttons">
+        <button
+          type="button"
+          className="btn secondary"
+          onClick={() => {
+            testBeep(1);
+            setNote(null);
+            played();
+          }}
+        >
+          Play 1 beep
+        </button>
+        <button
+          type="button"
+          className="btn secondary"
+          onClick={() => {
+            testBeep(3);
+            setNote(null);
+            played();
+          }}
+        >
+          Play 3 beeps
+        </button>
+      </div>
+      <button
+        type="button"
+        className="btn secondary wide"
+        onClick={() => {
+          testLockedBeep(10);
+          setNote('Lock the phone now. One beep in 10 seconds, then three beeps 5 seconds later.');
+          played();
+        }}
+      >
+        Test with the phone locked
+      </button>
+      {note && (
+        <p className="notice" role="status">
+          {note}
+        </p>
+      )}
+    </Section>
+  );
+}
+
 function readings(): [string, string][] {
   return [
     ['Version', `${__APP_VERSION__} (${__COMMIT__})`],
@@ -50,11 +129,13 @@ function readings(): [string, string][] {
     ['Safe areas (top / right / bottom / left)', safeAreaInsets()],
     ['Device pixel ratio', String(window.devicePixelRatio)],
     ['Screen wake lock available', 'wakeLock' in navigator ? 'yes' : 'no'],
+    ['Audio session (plays on silent)', audioSession()],
+    ['Last sound', soundStatus()],
     ['User agent', navigator.userAgent],
   ];
 }
 
-/** Hidden page (#/diagnostics) showing what the phone reports, for troubleshooting layout. */
+/** Hidden page (#/diagnostics): the timer sound and its test (PR7c), and what the phone reports, for troubleshooting. */
 export function DiagnosticsScreen() {
   const [rows, setRows] = useState(readings);
   useEffect(() => {
@@ -66,6 +147,7 @@ export function DiagnosticsScreen() {
   return (
     <main className="screen">
       <TopBar title="Diagnostics" back={paths.settings()} />
+      <SoundCheck onPlayed={() => setRows(readings())} />
       <Section title="This device">
         <ul className="list">
           {rows.map(([label, value]) => (

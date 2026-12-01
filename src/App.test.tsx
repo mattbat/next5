@@ -53,6 +53,25 @@ describe('diagnostics', () => {
     render(<App />);
     expect(await screen.findByText(/Script error\. \(from unknown, not shown/)).toBeInTheDocument();
   });
+
+  it('picks the practice timer sound and plays a test beep (PR7c)', async () => {
+    const user = userEvent.setup();
+    const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test');
+    await goTo('#/diagnostics');
+    render(<App />);
+    await user.click(await screen.findByRole('radio', { name: 'Whistle' }));
+    await user.click(screen.getByRole('radio', { name: 'Soft' }));
+    await user.click(screen.getByRole('switch', { name: 'Beep when the phone is locked' }));
+    expect(localStorage.getItem('next5.beepStyle')).toBe('whistle');
+    expect(localStorage.getItem('next5.beepVolume')).toBe('soft');
+    expect(localStorage.getItem('next5.beepWhenLocked')).toBe('off');
+    await user.click(screen.getByRole('button', { name: 'Play 3 beeps' }));
+    expect(play).toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Test with the phone locked' }));
+    expect(screen.getByRole('status')).toHaveTextContent(/Lock the phone now/);
+    expect(await screen.findByText(/Locked test: played/, {}, { timeout: 2000 })).toBeInTheDocument();
+  });
 });
 
 describe('teams', () => {

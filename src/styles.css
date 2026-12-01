@@ -614,6 +614,19 @@ input[type='time']::-webkit-date-and-time-value {
   width: 100%;
 }
 
+.sound-check {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.sound-check-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
 .row-label {
   font-weight: 600;
 }

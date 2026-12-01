@@ -685,8 +685,9 @@ export const TOPICS: Topic[] = [
           at zero, keeps the screen on, and keeps time even if you close the app. Tap 👍 or 👎 on a drill as you go. Tapped the wrong button? <b>↶ Undo</b> under the timer puts it back, and the timer screen warns you when you’re running late.
         </p>
         <Tip>
-          iPhone only plays the beep after you’ve tapped the practice screen once, so tap <b>Pause</b> and <b>Resume</b>{' '}
-          or anywhere on it when you start.
+          The beeps use the phone’s media volume, so they play with the silent switch on, and they keep coming with the
+          phone locked. Pick the sound and volume, or test it, in <b>Settings → Diagnostics</b>. Beeping when locked
+          pauses music from other apps; turn it off there to keep your music playing.
         </Tip>
         <h2>Afterwards</h2>
         <p>
