@@ -4,6 +4,16 @@ What changed in each release of next5, in plain words for coaches. Newest first.
 
 Changes that are merged but not released yet wait as notes in [`changes/`](changes/README.md). See "Releases" in the README for how a release is made.
 
+## 0.7.0 (2026-12-01)
+
+### New
+
+- See at a glance whether practice will finish on time: the timer shows how many minutes ahead or behind you are, and so does your Apple Watch. It goes by the time of day, so a late start or a long pause counts.
+
+### Fixed
+
+- Practice beeps now play on iPhone, even with the silent switch on or the phone locked. Pick a beep, whistle, chime or buzzer, and test it, in Settings → Practice timer. With the phone locked, the lock screen and your Apple Watch show the drill, when it ends, what’s next and each station’s coach, and the watch’s ⏯ and ⏭ buttons pause the clock or go to the next drill. Turn on “Tap my Apple Watch at 1 minute left and time’s up” there to feel those on your wrist.
+
 ## 0.6.1 (2026-11-25)
 
 ### Fixed
