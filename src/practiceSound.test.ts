@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+// The real drawing needs a canvas, which the tests don't have (nowPlayingArt.test.ts covers it).
+vi.mock('./nowPlayingArt', () => ({ drawArt: (art: { stations: { drill: string }[] }) => Promise.resolve(`data:art/${art.stations[0]!.drill}`) }));
+
 /** A stand-in for the <audio> element: plays at once, or refuses like an iPhone without a tap. */
 class FakeAudio extends EventTarget {
   static all: FakeAudio[] = [];
@@ -157,25 +160,66 @@ describe('the timer track, to beep when locked (PR7c)', () => {
     expect(sound.soundStatus()).toMatch(/^Locked test: played/);
   });
 
-  it('shows the drill, the next one and the time left on the lock screen and watch', async () => {
+  describe('lock screen and Apple Watch', () => {
     const setPositionState = vi.fn();
-    const mediaSession = { metadata: null as unknown, setPositionState };
-    vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { mediaSession }));
-    vi.stubGlobal(
-      'MediaMetadata',
-      class {
-        constructor(public init: object) {}
-      },
-    );
-    const info = { title: 'Layups', artist: 'Next: Shell drill · 8 min', album: 'Block 2 of 5', elapsed: 90, length: 600 };
-    sound.playTrack(plan, info);
-    await flush();
-    expect((mediaSession.metadata as { init: object }).init).toEqual({ title: 'Layups', artist: 'Next: Shell drill · 8 min', album: 'Block 2 of 5' });
-    expect(setPositionState).toHaveBeenLastCalledWith({ duration: 600, position: 90, playbackRate: 1 });
+    const handlers = new Map<string, (() => void) | null>();
+    const mediaSession = {
+      metadata: null as unknown,
+      setPositionState,
+      setActionHandler: (action: string, h: (() => void) | null) => handlers.set(action, h),
+    };
+    const shown = () => (mediaSession.metadata as { init: Record<string, unknown> } | null)?.init;
+    const art = { header: 'Block 2 of 5', stations: [{ drill: 'Layups', who: 'Coach Sam' }], footer: 'Ends 4:40 PM', note: '' };
+    const info = { title: 'Layups', artist: 'Ends 4:40 PM · Next: Shell drill', album: 'Block 2 of 5', art, elapsed: 90, length: 600 };
 
-    // Made again later (a new sound): the bar picks up where the block is now.
-    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 30_000);
-    sound.setSoundSettings({ style: 'whistle' });
-    expect(setPositionState).toHaveBeenLastCalledWith({ duration: 600, position: expect.closeTo(120, 0) as number, playbackRate: 1 });
+    beforeEach(() => {
+      handlers.clear();
+      setPositionState.mockClear();
+      mediaSession.metadata = null;
+      vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { mediaSession }));
+      vi.stubGlobal(
+        'MediaMetadata',
+        class {
+          constructor(public init: object) {}
+        },
+      );
+    });
+
+    it('shows the drill, when it ends and what’s next, with the stations as album art', async () => {
+      sound.playTrack(plan, info);
+      expect(shown()).toEqual({ title: 'Layups', artist: 'Ends 4:40 PM · Next: Shell drill', album: 'Block 2 of 5', artwork: [] });
+      expect(setPositionState).toHaveBeenLastCalledWith({ duration: 600, position: 90, playbackRate: 1 });
+      await vi.waitFor(() => expect(shown()?.artwork).toEqual([{ src: 'data:art/Layups', sizes: '512x512', type: 'image/png' }]));
+
+      // Made again later (a new sound): the bar picks up where the block is now.
+      vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 30_000);
+      sound.setSoundSettings({ style: 'whistle' });
+      expect(setPositionState).toHaveBeenLastCalledWith({ duration: 600, position: expect.closeTo(120, 0) as number, playbackRate: 1 });
+    });
+
+    it('keeps the drill on the lock screen while paused', () => {
+      sound.playTrack(plan, info);
+      sound.playTrack([], { ...info, artist: 'Paused · 8:30 left · Next: Shell drill' });
+      expect(sound.trackPlaying()).toBe(false);
+      expect(shown()?.artist).toBe('Paused · 8:30 left · Next: Shell drill');
+    });
+
+    it('hands the play, pause and next buttons to the run screen, and lets go when it’s left', async () => {
+      const controls = { play: vi.fn(), pause: vi.fn(), next: vi.fn() };
+      sound.setTrackControls(controls);
+      sound.playTrack(plan, info);
+      await flush();
+      handlers.get('pause')!();
+      expect(element().paused).toBe(true);
+      expect(controls.pause).toHaveBeenCalled();
+      handlers.get('play')!();
+      handlers.get('nexttrack')!();
+      expect(controls.play).toHaveBeenCalled();
+      expect(controls.next).toHaveBeenCalled();
+
+      sound.leaveTrack();
+      expect(handlers.get('nexttrack')).toBeNull();
+      expect(mediaSession.metadata).toBeNull();
+    });
   });
 });

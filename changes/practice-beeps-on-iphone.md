@@ -1,4 +1,4 @@
 ---
 type: fixed
 ---
-Practice beeps now play on iPhone, even with the silent switch on or the phone locked. Pick a beep, whistle, chime or buzzer, set the volume and test it in Settings → Diagnostics. With the phone locked, the lock screen and your Apple Watch show the drill, the time left and what’s next.
+Practice beeps now play on iPhone, even with the silent switch on or the phone locked. Pick a beep, whistle, chime or buzzer, set the volume and test it in Settings → Diagnostics. With the phone locked, the lock screen and your Apple Watch show the drill, when it ends, what’s next and each station’s coach, and the watch’s ⏯ and ⏭ buttons pause the clock or go to the next drill.

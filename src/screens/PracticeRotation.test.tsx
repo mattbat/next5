@@ -6,11 +6,11 @@ import { App } from '../App';
 import { db } from '../data/db';
 import { createDemoTeam, createDrill, createPractice, editPractice } from '../data/repo';
 import type { Practice } from '../data/types';
-import { beep, playTrack, stopTrack } from '../practiceSound';
+import { beep, leaveTrack, playTrack, setTrackControls, stopTrack, type TrackControls } from '../practiceSound';
 import { paths } from '../router';
 import { PracticeRunScreen } from './PracticeRunScreen';
 
-vi.mock('../practiceSound', () => ({ beep: vi.fn(), unlock: vi.fn(), soundOn: () => true, setSoundOn: vi.fn(), playTrack: vi.fn(), stopTrack: vi.fn() }));
+vi.mock('../practiceSound', () => ({ beep: vi.fn(), unlock: vi.fn(), soundOn: () => true, setSoundOn: vi.fn(), playTrack: vi.fn(), stopTrack: vi.fn(), leaveTrack: vi.fn(), setTrackControls: vi.fn() }));
 
 beforeEach(async () => {
   await Promise.all([db.teams.clear(), db.players.clear(), db.games.clear(), db.drills.clear(), db.practices.clear()]);
@@ -18,6 +18,8 @@ beforeEach(async () => {
   vi.mocked(beep).mockClear();
   vi.mocked(playTrack).mockClear();
   vi.mocked(stopTrack).mockClear();
+  vi.mocked(leaveTrack).mockClear();
+  vi.mocked(setTrackControls).mockClear();
 });
 
 async function goTo(hash: string) {
@@ -115,13 +117,12 @@ describe('rotating stations (PR4b)', () => {
         { at: 5 * 60_000, count: 2 },
         { at: 10 * 60_000, count: 1 },
         { at: 11 * 60_000, count: 3 },
-      ], {
+      ], expect.objectContaining({
         title: 'Post work + Guard work',
-        artist: 'Last drill',
         album: 'Block 1 of 1 · rotate every 6:00',
         elapsed: 60,
         length: 12 * 60,
-      }),
+      })),
     );
     // Paused: nothing left to beep. Ticking clock alone doesn't remake it.
     const calls = vi.mocked(playTrack).mock.calls.length;
@@ -129,6 +130,29 @@ describe('rotating stations (PR4b)', () => {
     await waitFor(() => expect(playTrack).toHaveBeenLastCalledWith([], expect.objectContaining({ elapsed: 60 })));
     expect(vi.mocked(playTrack).mock.calls.length).toBe(calls + 1);
     unmount();
-    expect(stopTrack).toHaveBeenCalled();
+    expect(leaveTrack).toHaveBeenCalled();
+  });
+
+  it('pauses, resumes and moves on from the lock screen and Apple Watch buttons (PR7c)', async () => {
+    const id = await setUp({ status: 'live', current: 0, clock: { startedAt: 0, elapsed: 0 } });
+    let t = 60_000;
+    render(<PracticeRunScreen practiceId={id} now={() => t} />);
+    await screen.findByRole('button', { name: 'Pause' });
+    const controls = vi.mocked(setTrackControls).mock.calls[0]![0] as TrackControls;
+
+    await act(async () => controls.pause());
+    expect(await screen.findByRole('button', { name: 'Resume' })).toBeInTheDocument();
+    await waitFor(async () => expect((await db.practices.get(id))!.clock).toEqual({ startedAt: null, elapsed: 60_000 }));
+    // Pressing pause again does nothing more.
+    await act(async () => controls.pause());
+    expect((await db.practices.get(id))!.lastRun?.label).toBe('Pause');
+
+    t = 90_000;
+    await act(async () => controls.play());
+    expect(await screen.findByRole('button', { name: 'Pause' })).toBeInTheDocument();
+
+    // ⏭ on the last drill finishes, like Next; Undo can bring it back.
+    await act(async () => controls.next());
+    await waitFor(async () => expect((await db.practices.get(id))!.status).toBe('done'));
   });
 });

@@ -18,7 +18,6 @@ import {
   resumeClock,
   rotationAt,
   rotationEnds,
-  rotationLength,
   rotatingGroupLabel,
   skipBlock,
   stationPlayerNames,
@@ -29,7 +28,8 @@ import {
 import { usePracticeData } from '../hooks/usePracticeData';
 import { useWakeLock } from '../hooks/useWakeLock';
 import { beepPlan } from '../domain/beeps';
-import { beep, playTrack, setSoundOn, soundOn, stopTrack, unlock, type NowPlaying } from '../practiceSound';
+import { nowPlaying as nowPlayingInfo } from '../domain/nowPlaying';
+import { beep, leaveTrack, playTrack, setSoundOn, setTrackControls, soundOn, stopTrack, unlock } from '../practiceSound';
 import { navigate, paths } from '../router';
 import { Rating } from './PracticeScreen';
 
@@ -118,14 +118,7 @@ function Run({ practice, roster, drillIndex, now }: { practice: Practice; roster
   // With "Beep when locked" on, the rest of the block plays as one track with
   // the beeps on it, so they come even when the phone is locked (PR7c). It is
   // made again whenever the clock or the block changes.
-  const drillNames = (b: typeof block) => b.stations.map((s) => drillName(drillIndex, s.drillId)).join(' + ');
-  const nowPlaying: NowPlaying = {
-    title: drillNames(block),
-    artist: upcoming.length > 0 ? `Next: ${drillNames(upcoming[0]!)} · ${upcoming[0]!.minutes} min` : 'Last drill',
-    album: `Block ${position} of ${active.length}${rotating ? ` · rotate every ${rotationLength(block)}` : ''}`,
-    elapsed: elapsed / 1000,
-    length: block.minutes * 60,
-  };
+  const nowPlaying = nowPlayingInfo(practice, drillIndex, now());
   const trackKey = JSON.stringify([
     sound,
     block.id,
@@ -137,13 +130,14 @@ function Run({ practice, roster, drillIndex, now }: { practice: Practice; roster
     nowPlaying.title,
     nowPlaying.artist,
     nowPlaying.album,
+    nowPlaying.art,
   ]);
   useEffect(() => {
     if (sound) playTrack(beepPlan(practice, now()), nowPlaying);
     else stopTrack();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- trackKey covers what the plan reads.
   }, [trackKey]);
-  useEffect(() => stopTrack, []);
+  useEffect(() => leaveTrack, []);
 
   // Every timer button can be undone, in case of a wrong tap (PR7a).
   const act = (label: string, change: (p: Practice) => Partial<Practice> | null, then?: () => void) =>
@@ -156,6 +150,25 @@ function Run({ practice, roster, drillIndex, now }: { practice: Practice; roster
   };
   const next = () => act(last ? 'Finish practice' : 'Next', (p) => nextBlock(p, now()), last ? toReview : undefined);
   const skip = () => act('Skip', (p) => skipBlock(p, now()), last ? toReview : undefined);
+  const pauseOrResume = (pause: boolean) => act(pause ? 'Pause' : 'Resume', (p) => (pause ? pauseClock(p, now()) : resumeClock(p, now())));
+
+  // The lock screen and Apple Watch buttons (PR7c): ⏯ pauses and resumes the
+  // clock, ⏭ is Next. Each can be undone here like a tap on the screen.
+  const controls = useRef({ running, next, pauseOrResume });
+  useEffect(() => {
+    controls.current = { running, next, pauseOrResume };
+  });
+  useEffect(() => {
+    setTrackControls({
+      play: () => {
+        if (!controls.current.running) controls.current.pauseOrResume(false);
+      },
+      pause: () => {
+        if (controls.current.running) controls.current.pauseOrResume(true);
+      },
+      next: () => controls.current.next(),
+    });
+  }, []);
 
   return (
     <main className="screen with-footer practice-run" onClick={unlock} onTouchEnd={unlock}>
@@ -184,7 +197,7 @@ function Run({ practice, roster, drillIndex, now }: { practice: Practice; roster
       </section>
 
       <div className="run-controls">
-        <button type="button" className="btn secondary" onClick={() => act(running ? 'Pause' : 'Resume', (p) => (running ? pauseClock(p, now()) : resumeClock(p, now())))}>
+        <button type="button" className="btn secondary" onClick={() => pauseOrResume(running)}>
           {running ? 'Pause' : 'Resume'}
         </button>
         <button type="button" className="btn secondary" onClick={() => act('+1 min', (p) => addMinute(p, now()))}>

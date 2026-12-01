@@ -17,6 +17,10 @@
  * Phones that can vibrate (not iPhones) also vibrate.
  */
 import { beepsLength, encodeWav, renderBeeps, type BeepEvent, type BeepStyle, type BeepVolume } from './domain/beeps';
+import type { NowPlaying } from './domain/nowPlaying';
+import { drawArt } from './nowPlayingArt';
+
+export type { NowPlaying };
 
 const SOUND_KEY = 'next5.practiceSound';
 const STYLE_KEY = 'next5.beepStyle';
@@ -87,23 +91,6 @@ let unlocked = false;
 let objectUrl: string | null = null;
 /** The track that should be playing, with each beep's time on the clock (ms since 1970). */
 let wanted: Wanted | null = null;
-
-/**
- * What the lock screen and an Apple Watch show while the track plays
- * (Media Session): the drill, the next one, and a bar counting down the block.
- */
-export interface NowPlaying {
-  /** The drill now, e.g. "Post work + Guard work". */
-  title: string;
-  /** e.g. "Next: Layups · 8 min". */
-  artist: string;
-  /** e.g. "Block 2 of 6". */
-  album: string;
-  /** Seconds the block has run when the track starts. */
-  elapsed: number;
-  /** The block's length in seconds. */
-  length: number;
-}
 
 interface Wanted {
   /** Each beep's time on the clock (ms since 1970). */
@@ -223,6 +210,8 @@ export function playTrack(events: BeepEvent[], info?: NowPlaying): void {
   const ahead = events.filter((e) => e.at > 0);
   if (!soundOn() || !whenLocked || ahead.length === 0) {
     stopTrack();
+    // Paused or over time: the lock screen keeps the drill, now marked paused.
+    if (soundOn() && whenLocked && info) showNowPlaying(info);
     return;
   }
   wanted = { events: ahead.map((e) => ({ ...e, at: Date.now() + e.at })), info, madeAt: Date.now() };
@@ -245,19 +234,87 @@ export function stopTrack(): void {
   element?.pause();
 }
 
+/** The art drawn last, by what it shows, so remaking the track doesn't redraw it. */
+let art: { key: string; url: Promise<string | undefined> } | null = null;
+/** Counts lock screen updates, so a slow drawing doesn't overwrite a newer one. */
+let shown = 0;
+
 function showNowPlaying(info: NowPlaying | undefined): void {
+  if (!('mediaSession' in navigator) || typeof MediaMetadata === 'undefined') return;
+  const session = navigator.mediaSession;
+  const turn = ++shown;
+  const set = (artwork?: string) => {
+    try {
+      session.metadata = new MediaMetadata(
+        info
+          ? {
+              title: info.title,
+              artist: info.artist,
+              album: info.album,
+              artwork: artwork ? [{ src: artwork, sizes: '512x512', type: 'image/png' }] : [],
+            }
+          : { title: 'Practice timer', artist: 'next5' },
+      );
+    } catch {
+      // No lock screen details.
+    }
+  };
+  set();
+  if (!info) return;
   try {
-    if (!('mediaSession' in navigator) || typeof MediaMetadata === 'undefined') return;
-    const session = navigator.mediaSession;
-    session.metadata = new MediaMetadata(
-      info ? { title: info.title, artist: info.artist, album: info.album } : { title: 'Practice timer', artist: 'next5' },
-    );
-    // The bar runs the length of the block, so its "-4:32" is the time left.
-    if (info && info.length > 0) {
+    // The bar (the ring on a watch) runs the length of the block.
+    if (info.length > 0) {
       session.setPositionState?.({ duration: info.length, position: Math.min(info.elapsed, info.length), playbackRate: 1 });
     }
   } catch {
-    // No lock screen details.
+    // No progress bar.
+  }
+  const key = JSON.stringify(info.art);
+  if (art?.key !== key) art = { key, url: drawArt(info.art).catch(() => undefined) };
+  void art.url.then((url) => {
+    if (url && turn === shown) set(url);
+  });
+}
+
+/** What the lock screen, watch and headphone buttons do while the track plays. */
+export interface TrackControls {
+  play: () => void;
+  pause: () => void;
+  /** The watch's ⏭ button: on to the next drill. */
+  next: () => void;
+}
+
+/** Hands the play, pause and next-track buttons to the run screen (null: let go of them). */
+export function setTrackControls(controls: TrackControls | null): void {
+  if (!('mediaSession' in navigator)) return;
+  const handle = (action: MediaSessionAction, handler: MediaSessionActionHandler | null) => {
+    try {
+      navigator.mediaSession.setActionHandler(action, handler);
+    } catch {
+      // This phone doesn't offer that button.
+    }
+  };
+  handle('play', controls && (() => controls.play()));
+  handle(
+    'pause',
+    controls &&
+      (() => {
+        // Stop the sound at once; the clock pauses as soon as the app saves it.
+        element?.pause();
+        controls.pause();
+      }),
+  );
+  handle('nexttrack', controls && (() => controls.next()));
+}
+
+/** Leaving the run screen: stop the track and clear the lock screen and its buttons. */
+export function leaveTrack(): void {
+  stopTrack();
+  setTrackControls(null);
+  try {
+    if ('mediaSession' in navigator) navigator.mediaSession.metadata = null;
+  } catch {
+    // Nothing to clear.
   }
 }
 
