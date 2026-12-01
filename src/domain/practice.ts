@@ -101,18 +101,21 @@ export interface Pace {
 /**
  * How far ahead of or behind its target length practice will finish at this
  * pace (PR7d), from the same projection as the late warning (`blockEnds`),
- * by the time of day: a late start and paused time count. Within half a
- * minute either way is on time.
+ * by the time of day: a late start and paused time count. Behind rounds up
+ * (so it matches the late warning) and ahead rounds down; on time is less
+ * than a minute to spare.
  */
 export function practicePace(practice: Timing & Pick<Practice, 'length'>, now: number): Pace {
   const ends = blockEnds(practice, now).filter((e): e is number => e !== null);
   const finish = ends.length > 0 ? Math.max(...ends) : 0;
   const spare = practice.length - finish;
-  const minutes = Math.round(Math.abs(spare));
   const start = practice.status === 'live' ? practiceStart(practice) : null;
   const deadline = start === null ? null : start + practice.length * 60_000;
-  if (minutes === 0) return { state: 'onTime', minutes: 0, deadline };
-  return { state: spare > 0 ? 'ahead' : 'behind', minutes, deadline };
+  // Rounded the cautious way, for a gym booked to a set time: behind rounds
+  // up, exactly as the late warning does, and ahead rounds down.
+  if (spare < -0.01) return { state: 'behind', minutes: Math.max(1, Math.ceil(-spare - 0.01)), deadline };
+  const ahead = Math.floor(spare + 0.01);
+  return ahead >= 1 ? { state: 'ahead', minutes: ahead, deadline } : { state: 'onTime', minutes: 0, deadline };
 }
 
 /** True when any drill still in the plan needs the full court (PR4). */

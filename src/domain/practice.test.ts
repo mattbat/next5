@@ -272,9 +272,16 @@ describe('ahead or behind the target length (PR7d)', () => {
     expect(pace(quick, 0)).toEqual({ state: 'ahead', minutes: 4 });
   });
 
-  it('is on time within half a minute', () => {
+  it('rounds the cautious way: behind up, ahead down', () => {
     expect(pace({ ...plan, length: 28 }, 0)).toEqual({ state: 'onTime', minutes: 0 });
-    expect(pace(live({ length: 28 }), 8 * 60_000 + 20_000)).toEqual({ state: 'onTime', minutes: 0 });
+    // 20 seconds over is already a minute behind.
+    expect(pace(live({ length: 28 }), 8 * 60_000 + 20_000)).toEqual({ state: 'behind', minutes: 1 });
+    // 2⅓ minutes over is 3 behind, as the late warning says.
+    expect(pace(live({ length: 28 }), 10 * 60_000 + 20_000)).toEqual({ state: 'behind', minutes: 3 });
+    // 40 seconds to spare is on time; 1 minute 40 is 1 ahead.
+    const p = live({ length: 28, clock: { startedAt: 0, elapsed: 0 }, blocks: [{ ...plan.blocks[0]!, minutes: 7 }, ...plan.blocks.slice(1)] });
+    expect(pace(p, 6 * 60_000 + 20_000)).toEqual({ state: 'ahead', minutes: 1 });
+    expect(pace(p, 7 * 60_000 + 20_000)).toEqual({ state: 'onTime', minutes: 0 });
   });
 
   it('counts a skipped drill as time saved', () => {
@@ -330,6 +337,35 @@ describe('ahead or behind the target length (PR7d)', () => {
         if (result.state === 'behind') expect(lateBlocks(p, 0).size).toBeGreaterThan(0);
         if (lateBlocks(p, 0).size === 0) expect(result.state).not.toBe('behind');
       }),
+    );
+  });
+
+  it('shows the same minutes behind as the late warning (property)', () => {
+    fc.assert(
+      fc.property(
+        fc.array(fc.integer({ min: 1, max: 20 }), { minLength: 1, maxLength: 6 }),
+        fc.integer({ min: 5, max: 90 }),
+        fc.integer({ min: 0, max: 60 * 60 }),
+        fc.boolean(),
+        (minutes, length, seconds, paused) => {
+          const six = new Date(2026, 11, 1, 18, 0).getTime();
+          const p = practice({
+            length,
+            status: 'live',
+            current: 0,
+            date: '2026-12-01',
+            time: '18:00',
+            startedAt: six,
+            clock: paused ? { startedAt: null, elapsed: Math.min(seconds, 300) * 1000 } : { startedAt: six, elapsed: 0 },
+            blocks: minutes.map((m, i) => block('b' + i, m, [station('warm')])),
+          });
+          const now = six + seconds * 1000;
+          const result = practicePace(p, now);
+          const late = [...lateBlocks(p, now).values()];
+          if (late.length === 0) expect(result.state).not.toBe('behind');
+          else expect(result).toMatchObject({ state: 'behind', minutes: Math.max(...late) });
+        },
+      ),
     );
   });
 
