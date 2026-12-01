@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { BETA } from '../beta';
 import { Section, TopBar } from '../components/ui';
 import { lastError } from '../errorLog';
-import { soundStatus, testBeep, testLockedBeep } from '../practiceSound';
+import { soundStatus } from '../practiceSound';
 import { paths } from '../router';
 import { noticeState, noticeStatus, type NoticeState } from '../timerNotice';
 import { appHeight, isStandalone } from '../viewport';
@@ -47,52 +47,6 @@ function audioSession(): string {
   return session ? `available, ${session.type}` : 'not available (sound still plays as media)';
 }
 
-/** Practice timer sound tests (PR7c); the sound itself is chosen in Settings. */
-function SoundCheck({ onPlayed }: { onPlayed: () => void }) {
-  const [note, setNote] = useState<string | null>(null);
-  // The result of play() comes a moment later.
-  const played = () => window.setTimeout(onPlayed, 500);
-  const test = (count: number) => {
-    testBeep(count);
-    setNote(null);
-    played();
-  };
-
-  return (
-    <Section title="Practice timer sound">
-      <div className="sound-check-buttons">
-        <button type="button" className="btn secondary" onClick={() => test(1)}>
-          Play 1 beep
-        </button>
-        <button type="button" className="btn secondary" onClick={() => test(3)}>
-          Play 3 beeps
-        </button>
-      </div>
-      <button
-        type="button"
-        className="btn secondary wide"
-        onClick={() => {
-          testLockedBeep(10);
-          setNote(
-            `Lock the phone now. One beep in 10 seconds, then three beeps 5 seconds later${noticeState() === 'on' ? ', each with a notification on your watch' : ''}.`,
-          );
-          played();
-        }}
-      >
-        Test with the phone locked
-      </button>
-      {note && (
-        <p className="notice" role="status">
-          {note}
-        </p>
-      )}
-      <p className="hint">
-        Uses the sound and volume chosen in <a href={paths.settings()}>Settings</a>.
-      </p>
-    </Section>
-  );
-}
-
 function readings(): [string, string][] {
   return [
     ['Version', `${__APP_VERSION__} (${__COMMIT__})`],
@@ -117,7 +71,7 @@ function readings(): [string, string][] {
   ];
 }
 
-/** Hidden page (#/diagnostics): the timer sound and its test (PR7c), and what the phone reports, for troubleshooting. */
+/** Hidden page (#/diagnostics): what the phone reports, including the last timer sound and notification (PR7c), for troubleshooting. */
 export function DiagnosticsScreen() {
   const [rows, setRows] = useState(readings);
   useEffect(() => {
@@ -129,7 +83,6 @@ export function DiagnosticsScreen() {
   return (
     <main className="screen">
       <TopBar title="Diagnostics" back={paths.settings()} />
-      <SoundCheck onPlayed={() => setRows(readings())} />
       <Section title="This device">
         <ul className="list">
           {rows.map(([label, value]) => (

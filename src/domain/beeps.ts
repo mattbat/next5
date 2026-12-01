@@ -10,19 +10,12 @@ import type { Practice } from '../data/types';
 import { elapsedMs, remainingMs, rotationEnds } from './practice';
 
 export type BeepStyle = 'beep' | 'whistle' | 'chime' | 'buzzer';
-export type BeepVolume = 'soft' | 'medium' | 'loud';
 
 export const BEEP_STYLES: { value: BeepStyle; label: string }[] = [
   { value: 'beep', label: 'Beep' },
   { value: 'whistle', label: 'Whistle' },
   { value: 'chime', label: 'Chime' },
   { value: 'buzzer', label: 'Buzzer' },
-];
-
-export const BEEP_VOLUMES: { value: BeepVolume; label: string }[] = [
-  { value: 'soft', label: 'Soft' },
-  { value: 'medium', label: 'Medium' },
-  { value: 'loud', label: 'Loud' },
 ];
 
 /** 8,000 samples a second, 8 bits: plenty for a beep, and a 20-minute track is under 10 MB. */
@@ -100,7 +93,8 @@ const VOICES: Record<BeepStyle, Voice> = {
   },
 };
 
-const LOUDNESS: Record<BeepVolume, number> = { soft: 0.3, medium: 0.6, loud: 0.95 };
+/** Full scale, less a little headroom: the phone's volume buttons set how loud. */
+const PEAK = 0.95;
 
 /** Seconds `count` beeps of this style take. */
 export function beepsLength(style: BeepStyle, count: number): number {
@@ -112,9 +106,8 @@ export function beepsLength(style: BeepStyle, count: number): number {
  * The samples (8-bit, 128 is silence) for `events`, followed by half a
  * second of quiet. Beeps that overlap add up and are clipped.
  */
-export function renderBeeps(events: BeepEvent[], style: BeepStyle, volume: BeepVolume, rate = SAMPLE_RATE): Uint8Array {
+export function renderBeeps(events: BeepEvent[], style: BeepStyle, rate = SAMPLE_RATE): Uint8Array {
   const voice = VOICES[style];
-  const peak = LOUDNESS[volume];
   const end = Math.max(0, ...events.map((e) => e.at / 1000 + beepsLength(style, e.count))) + 0.5;
   const mix = new Float32Array(Math.ceil(end * rate));
   const perBeep = Math.round(voice.length * rate);
@@ -131,7 +124,7 @@ export function renderBeeps(events: BeepEvent[], style: BeepStyle, volume: BeepV
   // Normalise each voice to its loudest point so every style plays at the same volume.
   let max = 0;
   for (let s = 0; s < perBeep; s++) max = Math.max(max, Math.abs(voice.wave(s / rate, 0, 1)));
-  const scale = (peak * 127) / (max || 1);
+  const scale = (PEAK * 127) / (max || 1);
   for (let s = 0; s < mix.length; s++) {
     out[s] = 128 + Math.max(-128, Math.min(127, Math.round(mix[s]! * scale)));
   }

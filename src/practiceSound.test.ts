@@ -52,10 +52,10 @@ afterEach(() => {
 const element = () => FakeAudio.all[0]!;
 
 describe('practice sound settings (PR7c)', () => {
-  it('defaults to a loud beep that plays when locked, and remembers changes', () => {
-    expect(sound.soundSettings()).toEqual({ style: 'beep', volume: 'loud', whenLocked: true });
-    sound.setSoundSettings({ style: 'whistle', volume: 'soft', whenLocked: false });
-    expect(sound.soundSettings()).toEqual({ style: 'whistle', volume: 'soft', whenLocked: false });
+  it('defaults to a beep that plays when locked, and remembers changes', () => {
+    expect(sound.soundSettings()).toEqual({ style: 'beep', whenLocked: true });
+    sound.setSoundSettings({ style: 'whistle', whenLocked: false });
+    expect(sound.soundSettings()).toEqual({ style: 'whistle', whenLocked: false });
   });
 
   it('ignores a value it doesn’t know', () => {

@@ -16,7 +16,7 @@
  *   lock screen as "Practice timer", and pauses music from other apps.
  * Phones that can vibrate (not iPhones) also vibrate.
  */
-import { beepsLength, encodeWav, renderBeeps, SAMPLE_RATE, type BeepEvent, type BeepStyle, type BeepVolume } from './domain/beeps';
+import { beepsLength, encodeWav, renderBeeps, SAMPLE_RATE, type BeepEvent, type BeepStyle } from './domain/beeps';
 import type { NowPlaying } from './domain/nowPlaying';
 import { drawArt } from './nowPlayingArt';
 import { postNotice, type Notice } from './timerNotice';
@@ -25,7 +25,6 @@ export type { NowPlaying };
 
 const SOUND_KEY = 'next5.practiceSound';
 const STYLE_KEY = 'next5.beepStyle';
-const VOLUME_KEY = 'next5.beepVolume';
 const LOCKED_KEY = 'next5.beepWhenLocked';
 
 function read(key: string): string | null {
@@ -55,27 +54,22 @@ export function setSoundOn(on: boolean): void {
 
 export interface SoundSettings {
   style: BeepStyle;
-  volume: BeepVolume;
   /** Play the block as one track, so it beeps with the phone locked. */
   whenLocked: boolean;
 }
 
 const STYLES: BeepStyle[] = ['beep', 'whistle', 'chime', 'buzzer'];
-const VOLUMES: BeepVolume[] = ['soft', 'medium', 'loud'];
 
 export function soundSettings(): SoundSettings {
   const style = read(STYLE_KEY) as BeepStyle;
-  const volume = read(VOLUME_KEY) as BeepVolume;
   return {
     style: STYLES.includes(style) ? style : 'beep',
-    volume: VOLUMES.includes(volume) ? volume : 'loud',
     whenLocked: read(LOCKED_KEY) !== 'off',
   };
 }
 
 export function setSoundSettings(change: Partial<SoundSettings>): void {
   if (change.style) write(STYLE_KEY, change.style);
-  if (change.volume) write(VOLUME_KEY, change.volume);
   if (change.whenLocked !== undefined) write(LOCKED_KEY, change.whenLocked ? 'on' : 'off');
   // A track already playing keeps its old sound; make it again with the new one.
   if (wanted) remake(wanted);
@@ -247,7 +241,7 @@ export function trackPlaying(): boolean {
  * with `info` on the lock screen and watch.
  */
 export function playTrack(events: BeepEvent[], info?: NowPlaying): void {
-  const { whenLocked, style, volume } = soundSettings();
+  const { whenLocked, style } = soundSettings();
   const ahead = events.filter((e) => e.at > 0);
   if (!soundOn() || !whenLocked || ahead.length === 0) {
     stopTrack();
@@ -256,7 +250,7 @@ export function playTrack(events: BeepEvent[], info?: NowPlaying): void {
     return;
   }
   wanted = { events: ahead.map((e) => ({ ...e, at: Date.now() + e.at })), info, madeAt: Date.now() };
-  start(encodeWav(renderBeeps(ahead, style, volume)), 'Practice timer', true);
+  start(encodeWav(renderBeeps(ahead, style)), 'Practice timer', true);
   const timeUp = ahead.at(-1)!;
   if (info && timeUp.count === 3) overTime = info;
   if (info && timeUp.count === 3) endNotice = { kind: 'timeUp', title: `Time’s up: ${info.title}`, body: info.upNext, at: Date.now() + timeUp.at };
@@ -378,15 +372,15 @@ export function beep(count = 1): void {
   } catch {
     // No vibration.
   }
-  const { style, volume } = soundSettings();
-  start(encodeWav(renderBeeps([{ at: 0, count }], style, volume)), `${count} beep${count === 1 ? '' : 's'}`, false);
+  const { style } = soundSettings();
+  start(encodeWav(renderBeeps([{ at: 0, count }], style)), `${count} beep${count === 1 ? '' : 's'}`, false);
 }
 
 /** Diagnostics: plays the chosen sound now, whether or not sound is switched on. */
 export function testBeep(count = 1): void {
-  const { style, volume } = soundSettings();
+  const { style } = soundSettings();
   stopTrack();
-  start(encodeWav(renderBeeps([{ at: 0, count }], style, volume)), 'Test beep', false);
+  start(encodeWav(renderBeeps([{ at: 0, count }], style)), 'Test beep', false);
 }
 
 /**
@@ -394,13 +388,13 @@ export function testBeep(count = 1): void {
  * 5 more, as at one minute left and time up, to try with the phone locked.
  */
 export function testLockedBeep(seconds = 10): void {
-  const { style, volume } = soundSettings();
+  const { style } = soundSettings();
   stopTrack();
   const events = [
     { at: seconds * 1000, count: 1 },
     { at: (seconds + 5) * 1000 + beepsLength(style, 1) * 1000, count: 3 },
   ];
-  start(encodeWav(renderBeeps(events, style, volume)), 'Locked test', false);
+  start(encodeWav(renderBeeps(events, style)), 'Locked test', false);
   minuteNotice = { kind: 'minute', title: 'Test: 1 minute left', body: 'This is how next5 warns you a drill is nearly over.', at: Date.now() + events[0]!.at };
   endNotice = { kind: 'timeUp', title: 'Test: time’s up', body: 'This is how next5 taps your watch.', at: Date.now() + events[1]!.at };
 }

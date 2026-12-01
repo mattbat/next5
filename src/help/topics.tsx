@@ -686,8 +686,8 @@ export const TOPICS: Topic[] = [
         </p>
         <Tip>
           Beeps play on silent and with the phone locked. While it’s locked, your lock screen and Apple Watch show the
-          drill, when it ends and what’s next, and the watch’s ⏯ and ⏭ pause or go to the next drill. Choose the sound,
-          volume and watch taps in <b>Settings → Practice timer</b>.
+          drill, when it ends and what’s next, and the watch’s ⏯ and ⏭ pause or go to the next drill. Choose the sound and
+          watch taps, and test them, in <b>Settings → Practice timer</b>.
         </Tip>
         <h2>Afterwards</h2>
         <p>

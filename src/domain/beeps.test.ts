@@ -86,18 +86,16 @@ describe('renderBeeps (PR7c)', () => {
   };
 
   it('is silent until each beep, then sounds', () => {
-    const samples = renderBeeps([{ at: 2000, count: 1 }], 'beep', 'loud');
+    const samples = renderBeeps([{ at: 2000, count: 1 }], 'beep');
     expect(samples.length).toBe(Math.ceil((2 + beepsLength('beep', 1) + 0.5) * SAMPLE_RATE));
     expect(loudest(samples, 0, 2 * SAMPLE_RATE)).toBe(0);
     expect(loudest(samples, 2 * SAMPLE_RATE, 2.3 * SAMPLE_RATE)).toBeGreaterThan(100);
     expect(loudest(samples, Math.ceil(2.3 * SAMPLE_RATE))).toBe(0);
   });
 
-  it.each(BEEP_STYLES.map((s) => s.value))('plays %s at the chosen volume', (style: BeepStyle) => {
-    const soft = loudest(renderBeeps([{ at: 0, count: 3 }], style, 'soft'));
-    const loud = loudest(renderBeeps([{ at: 0, count: 3 }], style, 'loud'));
-    expect(soft).toBeGreaterThan(25);
-    expect(soft).toBeLessThan(loud);
+  it.each(BEEP_STYLES.map((s) => s.value))('plays %s at full volume, for the phone’s volume to set', (style: BeepStyle) => {
+    const loud = loudest(renderBeeps([{ at: 0, count: 3 }], style));
+    expect(loud).toBeGreaterThan(110);
     expect(loud).toBeLessThanOrEqual(128);
   });
 

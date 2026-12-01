@@ -1,14 +1,18 @@
 import { useState } from 'react';
-import { BEEP_STYLES, BEEP_VOLUMES } from '../domain/beeps';
-import { setSoundSettings, soundSettings, type SoundSettings as Settings } from '../practiceSound';
-import { paths } from '../router';
+import { BEEP_STYLES } from '../domain/beeps';
+import { setSoundSettings, soundSettings, testBeep, testLockedBeep, type SoundSettings as Settings } from '../practiceSound';
 import { noticeState, setNotices } from '../timerNotice';
 import { Section, Segmented } from './ui';
 
-/** Settings → Practice timer (PR7c): the beep's sound and volume, beeping when locked, and watch taps. */
+/**
+ * Settings → Practice timer (PR7c): the beep's sound, beeping when locked,
+ * watch taps, and tests so a coach can check it all works on their phone.
+ * How loud is the phone's own volume.
+ */
 export function SoundSettings() {
   const [settings, setSettings] = useState(soundSettings);
   const [notices, setNoticeState] = useState(noticeState);
+  const [note, setNote] = useState<string | null>(null);
   const change = (c: Partial<Settings>) => {
     setSoundSettings(c);
     setSettings(soundSettings());
@@ -18,7 +22,6 @@ export function SoundSettings() {
     <Section title="Practice timer">
       <div className="sound-check">
         <Segmented label="Sound" value={settings.style} onChange={(style) => change({ style })} options={BEEP_STYLES} />
-        <Segmented label="Volume" value={settings.volume} onChange={(volume) => change({ volume })} options={BEEP_VOLUMES} />
       </div>
       <label className="toggle-label">
         <span>Beep when the phone is locked</span>
@@ -39,11 +42,40 @@ export function SoundSettings() {
         </label>
       )}
       <p className="hint">
-        Beeps play even on silent. When locked, the drill shows on your lock screen and watch, and your music pauses.
+        Beeps play even on silent, as loud as your phone’s volume. When locked, the drill shows on your lock screen and
+        watch, and your music pauses.
         {notices === 'blocked' && ' To tap your watch, allow notifications for next5 in iPhone Settings.'}
-        {notices === 'unsupported' && ' To tap your watch, open next5 from its Home Screen icon.'}{' '}
-        <a href={paths.diagnostics()}>Test the beep</a>
+        {notices === 'unsupported' && ' To tap your watch, open next5 from its Home Screen icon.'}
       </p>
+      <div className="sound-check-buttons">
+        <button
+          type="button"
+          className="btn secondary"
+          onClick={() => {
+            testBeep(3);
+            setNote(null);
+          }}
+        >
+          Test beep
+        </button>
+        <button
+          type="button"
+          className="btn secondary"
+          onClick={() => {
+            testLockedBeep(10);
+            setNote(
+              `Lock your phone now. One beep in 10 seconds, then three more 5 seconds later${notices === 'on' ? ', each with a tap on your watch' : ''}.`,
+            );
+          }}
+        >
+          Test locked
+        </button>
+      </div>
+      {note && (
+        <p className="notice" role="status">
+          {note}
+        </p>
+      )}
     </Section>
   );
 }
