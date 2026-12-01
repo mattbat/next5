@@ -138,6 +138,8 @@ describe('rotating stations (PR4b)', () => {
     let t = 60_000;
     render(<PracticeRunScreen practiceId={id} now={() => t} />);
     await screen.findByRole('button', { name: 'Pause' });
+    // The screen hands over the buttons once it has rendered.
+    await waitFor(() => expect(setTrackControls).toHaveBeenCalled());
     const controls = vi.mocked(setTrackControls).mock.calls[0]![0] as TrackControls;
 
     await act(async () => controls.pause());
