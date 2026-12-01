@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react';
 import { BETA } from '../beta';
 import { Section, TopBar } from '../components/ui';
 import { lastError } from '../errorLog';
+import { soundStatus } from '../practiceSound';
 import { paths } from '../router';
+import { noticeState, noticeStatus, type NoticeState } from '../timerNotice';
 import { appHeight, isStandalone } from '../viewport';
 
 function safeAreaInsets() {
@@ -33,6 +35,18 @@ function describeLastError(): string {
   return `${e.message} (from ${e.source}, ${e.shown ? 'shown' : 'not shown'}, ${when})`;
 }
 
+const NOTICE_LABEL: Record<NoticeState, string> = {
+  unsupported: 'not available (needs the Home Screen app, iOS 16.4+)',
+  off: 'off',
+  on: 'on',
+  blocked: 'blocked in iPhone Settings',
+};
+
+function audioSession(): string {
+  const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+  return session ? `available, ${session.type}` : 'not available (sound still plays as media)';
+}
+
 function readings(): [string, string][] {
   return [
     ['Version', `${__APP_VERSION__} (${__COMMIT__})`],
@@ -50,11 +64,14 @@ function readings(): [string, string][] {
     ['Safe areas (top / right / bottom / left)', safeAreaInsets()],
     ['Device pixel ratio', String(window.devicePixelRatio)],
     ['Screen wake lock available', 'wakeLock' in navigator ? 'yes' : 'no'],
+    ['Audio session (plays on silent)', audioSession()],
+    ['Last sound', soundStatus()],
+    ['Watch notifications', `${NOTICE_LABEL[noticeState()]}; last: ${noticeStatus()}`],
     ['User agent', navigator.userAgent],
   ];
 }
 
-/** Hidden page (#/diagnostics) showing what the phone reports, for troubleshooting layout. */
+/** Hidden page (#/diagnostics): what the phone reports, including the last timer sound and notification (PR7c), for troubleshooting. */
 export function DiagnosticsScreen() {
   const [rows, setRows] = useState(readings);
   useEffect(() => {

@@ -211,6 +211,12 @@ export interface Practice extends Record {
   /** Index of the block running while live. */
   current: number;
   clock: PracticeClock;
+  /**
+   * When Start practice was tapped (ms since 1970), so pace is measured
+   * against the time of day, paused time included (PR7d). Missing on
+   * practices started before it was kept.
+   */
+  startedAt?: number;
   wentWell: string;
   improve: string;
   /** The run state before the last timer button, so Undo can put it back (PR7a). */

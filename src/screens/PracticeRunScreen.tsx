@@ -14,6 +14,7 @@ import {
   lateBlocks,
   nextBlock,
   pauseClock,
+  practicePace,
   remainingMs,
   resumeClock,
   rotationAt,
@@ -27,7 +28,9 @@ import {
 } from '../domain/practice';
 import { usePracticeData } from '../hooks/usePracticeData';
 import { useWakeLock } from '../hooks/useWakeLock';
-import { beep, setSoundOn, soundOn, unlock } from '../practiceSound';
+import { beepPlan } from '../domain/beeps';
+import { nowPlaying as nowPlayingInfo, timeOfDay } from '../domain/nowPlaying';
+import { beep, leaveTrack, playTrack, setSoundOn, setTrackControls, soundOn, stopTrack, unlock } from '../practiceSound';
 import { navigate, paths } from '../router';
 import { Rating } from './PracticeScreen';
 
@@ -85,6 +88,8 @@ function Run({ practice, roster, drillIndex, now }: { practice: Practice; roster
   const position = practice.current + 1;
   // Drills that won't finish within the target length at this pace (PR4a).
   const late = lateBlocks(practice, now());
+  // Ahead of or behind the practice's target length (PR7d).
+  const pace = practicePace(practice, now());
   const lateNames = practice.blocks
     .filter((b) => late.has(b.id))
     .map((b) => b.stations.map((s) => drillName(drillIndex, s.drillId)).join(' + '));
@@ -113,6 +118,30 @@ function Run({ practice, roster, drillIndex, now }: { practice: Practice; roster
     }
   });
 
+  // With "Beep when locked" on, the rest of the block plays as one track with
+  // the beeps on it, so they come even when the phone is locked (PR7c). It is
+  // made again whenever the clock or the block changes.
+  const nowPlaying = nowPlayingInfo(practice, drillIndex, now());
+  const trackKey = JSON.stringify([
+    sound,
+    block.id,
+    block.minutes,
+    block.added,
+    block.rotate,
+    block.stations.length,
+    practice.clock,
+    nowPlaying.title,
+    nowPlaying.artist,
+    nowPlaying.album,
+    nowPlaying.art,
+  ]);
+  useEffect(() => {
+    if (sound) playTrack(beepPlan(practice, now()), nowPlaying);
+    else stopTrack();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- trackKey covers what the plan reads.
+  }, [trackKey]);
+  useEffect(() => leaveTrack, []);
+
   // Every timer button can be undone, in case of a wrong tap (PR7a).
   const act = (label: string, change: (p: Practice) => Partial<Practice> | null, then?: () => void) =>
     void editPractice(practice.id, (p) => withUndo(p, label, change(p))).then(then);
@@ -124,9 +153,28 @@ function Run({ practice, roster, drillIndex, now }: { practice: Practice; roster
   };
   const next = () => act(last ? 'Finish practice' : 'Next', (p) => nextBlock(p, now()), last ? toReview : undefined);
   const skip = () => act('Skip', (p) => skipBlock(p, now()), last ? toReview : undefined);
+  const pauseOrResume = (pause: boolean) => act(pause ? 'Pause' : 'Resume', (p) => (pause ? pauseClock(p, now()) : resumeClock(p, now())));
+
+  // The lock screen and Apple Watch buttons (PR7c): ⏯ pauses and resumes the
+  // clock, ⏭ is Next. Each can be undone here like a tap on the screen.
+  const controls = useRef({ running, next, pauseOrResume });
+  useEffect(() => {
+    controls.current = { running, next, pauseOrResume };
+  });
+  useEffect(() => {
+    setTrackControls({
+      play: () => {
+        if (!controls.current.running) controls.current.pauseOrResume(false);
+      },
+      pause: () => {
+        if (controls.current.running) controls.current.pauseOrResume(true);
+      },
+      next: () => controls.current.next(),
+    });
+  }, []);
 
   return (
-    <main className="screen with-footer practice-run" onPointerDown={unlock}>
+    <main className="screen with-footer practice-run" onClick={unlock} onTouchEnd={unlock}>
       <TopBar
         title={`Block ${position} of ${active.length}`}
         back={paths.practice(practice.id)}
@@ -138,21 +186,31 @@ function Run({ practice, roster, drillIndex, now }: { practice: Practice; roster
       />
       {wake.failed && <p className="hint">The screen may lock during practice. Keep the phone awake in Settings → Display & Brightness.</p>}
 
-      <section className={`run-clock ${remaining < 0 ? 'over' : remaining <= 60_000 ? 'soon' : ''}`} aria-label="Time left">
-        <span className="run-time" role="timer" aria-live="off">
-          {formatClock(remaining)}
-        </span>
-        <span className="run-sub">{running ? (remaining < 0 ? 'Over time' : 'left') : 'Paused'}</span>
-        {rotating && (
-          <span className={`run-rotation ${rotation.index < rotation.count - 1 && rotation.remaining <= 30_000 ? 'soon' : ''}`}>
-            Rotation {rotation.index + 1} of {rotation.count}
-            {rotation.index < rotation.count - 1 ? ` · rotate in ${formatClock(rotation.remaining)}` : ' · last one'}
+      {/* This drill's countdown beside the whole practice's pace (PR7d). */}
+      <div className="run-duo">
+        <section className={`run-box run-clock ${remaining < 0 ? 'over' : remaining <= 60_000 ? 'soon' : ''}`} aria-label="Time left">
+          <span className="run-box-label">Drill</span>
+          <span className="run-time" role="timer" aria-live="off">
+            {formatClock(remaining)}
           </span>
-        )}
-      </section>
+          <span className="run-sub">{running ? (remaining < 0 ? 'Over time' : 'left') : 'Paused'}</span>
+        </section>
+        <section className={`run-box run-pace ${pace.state}`} aria-label="Practice">
+          <span className="run-box-label">Practice</span>
+          <span className="run-time">{pace.state === 'onTime' ? '✓' : pace.minutes}</span>
+          <span className="run-sub">{pace.state === 'onTime' ? 'on time' : `min ${pace.state}`}</span>
+          {pace.deadline !== null && <span className="run-deadline">target {timeOfDay(pace.deadline)}</span>}
+        </section>
+      </div>
+      {rotating && (
+        <p className={`run-rotation ${rotation.index < rotation.count - 1 && rotation.remaining <= 30_000 ? 'soon' : ''}`}>
+          Rotation {rotation.index + 1} of {rotation.count}
+          {rotation.index < rotation.count - 1 ? ` · rotate in ${formatClock(rotation.remaining)}` : ' · last one'}
+        </p>
+      )}
 
       <div className="run-controls">
-        <button type="button" className="btn secondary" onClick={() => act(running ? 'Pause' : 'Resume', (p) => (running ? pauseClock(p, now()) : resumeClock(p, now())))}>
+        <button type="button" className="btn secondary" onClick={() => pauseOrResume(running)}>
           {running ? 'Pause' : 'Resume'}
         </button>
         <button type="button" className="btn secondary" onClick={() => act('+1 min', (p) => addMinute(p, now()))}>

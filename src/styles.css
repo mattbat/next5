@@ -614,6 +614,19 @@ input[type='time']::-webkit-date-and-time-value {
   width: 100%;
 }
 
+.sound-check {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.sound-check-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
 .row-label {
   font-weight: 600;
 }
@@ -2451,19 +2464,37 @@ textarea:focus {
   min-width: 2px;
 }
 
-/* Running a practice (PR7). */
-.run-clock {
+/* Running a practice (PR7): this drill's countdown beside the practice's pace (PR7d). */
+.run-duo {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 4px 0 8px;
+}
+
+.run-box {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 12px 0 8px;
+  padding: 10px 8px 12px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  min-width: 0;
+}
+
+.run-box-label {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-2);
 }
 
 .run-time {
   font-family: var(--font-display);
-  font-size: 84px;
+  font-size: 56px;
   font-weight: 800;
-  line-height: 1;
+  line-height: 1.05;
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
 }
@@ -2481,8 +2512,44 @@ textarea:focus {
   font-weight: 600;
 }
 
+.run-deadline {
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.run-pace.ahead {
+  background: var(--in-bg);
+}
+
+.run-pace.ahead .run-time {
+  color: var(--in);
+}
+
+.run-pace.behind {
+  background: var(--out-bg);
+}
+
+.run-pace.behind .run-time {
+  color: var(--out);
+}
+
+.run-pace.ahead .run-sub,
+.run-pace.ahead .run-deadline,
+.run-pace.ahead .run-box-label {
+  color: var(--in-text);
+}
+
+.run-pace.behind .run-sub,
+.run-pace.behind .run-deadline,
+.run-pace.behind .run-box-label {
+  color: var(--out-text);
+}
+
 .run-rotation {
-  margin-top: 6px;
+  margin: 0 0 10px;
+  text-align: center;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }

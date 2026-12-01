@@ -6,16 +6,20 @@ import { App } from '../App';
 import { db } from '../data/db';
 import { createDemoTeam, createDrill, createPractice, editPractice } from '../data/repo';
 import type { Practice } from '../data/types';
-import { beep } from '../practiceSound';
+import { beep, leaveTrack, playTrack, setTrackControls, stopTrack, type TrackControls } from '../practiceSound';
 import { paths } from '../router';
 import { PracticeRunScreen } from './PracticeRunScreen';
 
-vi.mock('../practiceSound', () => ({ beep: vi.fn(), unlock: vi.fn(), soundOn: () => true, setSoundOn: vi.fn() }));
+vi.mock('../practiceSound', () => ({ beep: vi.fn(), unlock: vi.fn(), soundOn: () => true, setSoundOn: vi.fn(), playTrack: vi.fn(), stopTrack: vi.fn(), leaveTrack: vi.fn(), setTrackControls: vi.fn() }));
 
 beforeEach(async () => {
   await Promise.all([db.teams.clear(), db.players.clear(), db.games.clear(), db.drills.clear(), db.practices.clear()]);
   localStorage.clear();
   vi.mocked(beep).mockClear();
+  vi.mocked(playTrack).mockClear();
+  vi.mocked(stopTrack).mockClear();
+  vi.mocked(leaveTrack).mockClear();
+  vi.mocked(setTrackControls).mockClear();
 });
 
 async function goTo(hash: string) {
@@ -100,5 +104,90 @@ describe('rotating stations (PR4b)', () => {
     expect(screen.queryByText(/Rotation/)).not.toBeInTheDocument();
     expect(screen.getByText('Coach Sam · Team A · Half court')).toBeInTheDocument();
     expect(beep).not.toHaveBeenCalled();
+  });
+
+  it('hands the rest of the block to the timer track, so it beeps when locked (PR7c)', async () => {
+    const user = userEvent.setup();
+    const id = await setUp({ status: 'live', current: 0, clock: { startedAt: 0, elapsed: 0 } });
+    await editPractice(id, (p) => ({ blocks: p.blocks.map((b) => ({ ...b, rotate: true })) }));
+    const t = 60_000;
+    const { unmount } = render(<PracticeRunScreen practiceId={id} now={() => t} />);
+    await waitFor(() =>
+      expect(playTrack).toHaveBeenLastCalledWith([
+        { at: 5 * 60_000, count: 2 },
+        { at: 10 * 60_000, count: 1 },
+        { at: 11 * 60_000, count: 3 },
+      ], expect.objectContaining({
+        title: 'Post work + Guard work',
+        album: 'Block 1 of 1 · rotate every 6:00',
+        elapsed: 60,
+        length: 12 * 60,
+      })),
+    );
+    // Paused: nothing left to beep. Ticking clock alone doesn't remake it.
+    const calls = vi.mocked(playTrack).mock.calls.length;
+    await user.click(screen.getByRole('button', { name: 'Pause' }));
+    await waitFor(() => expect(playTrack).toHaveBeenLastCalledWith([], expect.objectContaining({ elapsed: 60 })));
+    expect(vi.mocked(playTrack).mock.calls.length).toBe(calls + 1);
+    unmount();
+    expect(leaveTrack).toHaveBeenCalled();
+  });
+
+  it('pauses, resumes and moves on from the lock screen and Apple Watch buttons (PR7c)', async () => {
+    const id = await setUp({ status: 'live', current: 0, clock: { startedAt: 0, elapsed: 0 } });
+    let t = 60_000;
+    render(<PracticeRunScreen practiceId={id} now={() => t} />);
+    await screen.findByRole('button', { name: 'Pause' });
+    // The screen hands over the buttons once it has rendered.
+    await waitFor(() => expect(setTrackControls).toHaveBeenCalled());
+    const controls = vi.mocked(setTrackControls).mock.calls[0]![0] as TrackControls;
+
+    await act(async () => controls.pause());
+    expect(await screen.findByRole('button', { name: 'Resume' })).toBeInTheDocument();
+    await waitFor(async () => expect((await db.practices.get(id))!.clock).toEqual({ startedAt: null, elapsed: 60_000 }));
+    // Pressing pause again does nothing more.
+    await act(async () => controls.pause());
+    expect((await db.practices.get(id))!.lastRun?.label).toBe('Pause');
+
+    t = 90_000;
+    await act(async () => controls.play());
+    expect(await screen.findByRole('button', { name: 'Pause' })).toBeInTheDocument();
+
+    // ⏭ on the last drill finishes, like Next; Undo can bring it back.
+    await act(async () => controls.next());
+    await waitFor(async () => expect((await db.practices.get(id))!.status).toBe('done'));
+  });
+
+  it('shows the whole practice ahead of or behind its target beside the drill (PR7d)', async () => {
+    // One 12-minute block for a 15-minute practice: 3 minutes to spare.
+    const id = await setUp({ status: 'live', current: 0, clock: { startedAt: 0, elapsed: 0 }, length: 15 });
+    let t = 60_000;
+    render(<PracticeRunScreen practiceId={id} now={() => t} />);
+    const pace = await screen.findByRole('region', { name: 'Practice' });
+    expect(pace).toHaveTextContent('3min ahead');
+    expect(pace).toHaveClass('ahead');
+    // 17 minutes into the 12-minute block: 2 behind.
+    t = 17 * 60_000;
+    await waitFor(() => expect(pace).toHaveTextContent('2min behind'));
+    expect(pace).toHaveClass('behind');
+  });
+
+  it('counts paused time against the gym booking (PR7d)', async () => {
+    // Booked 6:00 to 6:15 PM; 12 minutes planned; paused 2 minutes in, now 6:08.
+    const six = new Date(2026, 11, 1, 18, 0).getTime();
+    const id = await setUp({
+      status: 'live',
+      current: 0,
+      date: '2026-12-01',
+      time: '18:00',
+      length: 15,
+      startedAt: six,
+      clock: { startedAt: null, elapsed: 2 * 60_000 },
+    });
+    render(<PracticeRunScreen practiceId={id} now={() => six + 8 * 60_000} />);
+    // 6:08 + 10 left = 6:18: three past 6:15.
+    const pace = await screen.findByRole('region', { name: 'Practice' });
+    expect(pace).toHaveTextContent('3min behind');
+    expect(pace).toHaveTextContent('target 6:15 PM');
   });
 });

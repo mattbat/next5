@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useRef, useState } from 'react';
 import { Info, Section, Segmented, TopBar } from '../components/ui';
+import { SoundSettings } from '../components/SoundSettings';
 import { BETA, versionLabel } from '../beta';
 import { db } from '../data/db';
 import { eraseEverything } from '../data/repo';
@@ -25,7 +26,7 @@ function plural(n: number, word: string) {
   return `${n} ${word}${n === 1 ? '' : 's'}`;
 }
 
-/** Settings: appearance (D10), backup and restore (B1, B2), updates and app info (B4), and beta builds (REL5). */
+/** Settings: appearance (D10), the practice timer's sound (PR7c), backup and restore (B1, B2), updates and app info (B4), and beta builds (REL5). */
 export function SettingsScreen({ reload = () => window.location.reload() }: { reload?: () => void }) {
   const [theme, setTheme] = useState(themePreference);
   const [message, setMessage] = useState<string | null>(null);
@@ -238,6 +239,8 @@ export function SettingsScreen({ reload = () => window.location.reload() }: { re
           app, the clock and battery at the top update the next time you open next5.
         </p>
       </Section>
+
+      <SoundSettings />
 
       <Section title="App">
         <button type="button" className="btn secondary wide" onClick={() => void checkForUpdates()}>
