@@ -22,15 +22,15 @@ export const CARD_ORDER: readonly PlayCardKind[] = ['offense', 'defense', 'stack
 
 export const COURT = {
   baselineY: 13.5,
-  halfCourtY: 96,
-  leftSidelineX: 4,
-  rightSidelineX: 96,
+  halfCourtY: 97.5,
+  leftSidelineX: 1.5,
+  rightSidelineX: 98.5,
   hoopX: 50,
-  hoopY: 21.5,
-  backboardY: 17.5,
+  hoopY: 20.5,
+  backboardY: 17,
   laneLeftX: 37,
   laneRightX: 63,
-  freeThrowY: 47,
+  freeThrowY: 46,
   /** Three lane hash marks going away from the baseline toward the free-throw line. */
   laneHashesY: [24, 30, 36] as const,
   /** Inbounder rests behind the baseline out-of-bounds with headroom so the icon never clips. */

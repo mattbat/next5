@@ -26,11 +26,10 @@ interface HalfCourtProps {
 }
 
 /**
- * SVG height for a 100-unit-wide half court. Slightly taller than square
- * (100×112) so the baseline out-of-bounds strip has headroom and a 4-player
- * stack has clean vertical room for larger player names on small phones.
+ * SVG height for a 100-unit-wide half court (100×130) so the court fills the
+ * phone screen generously and player discs + names stay large and huddle-readable.
  */
-const VIEW_H = 112;
+const VIEW_H = 130;
 const sy = (y: number) => (y * VIEW_H) / 100;
 
 function arrowPath(move: StackMove): string {
@@ -200,7 +199,7 @@ export function HalfCourt({
 
         {/* 3-point arc */}
         <path
-          d={`M 9 ${sy(COURT.baselineY)} L 9 ${sy(26)} A 41.3 41.3 0 0 0 91 ${sy(26)} L 91 ${sy(COURT.baselineY)}`}
+          d={`M 7.5 ${sy(COURT.baselineY)} L 7.5 ${sy(25.5)} A 43 43 0 0 0 92.5 ${sy(25.5)} L 92.5 ${sy(COURT.baselineY)}`}
           className="court-line"
         />
 

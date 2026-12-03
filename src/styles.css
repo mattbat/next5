@@ -2779,18 +2779,27 @@ textarea:focus {
   justify-content: center;
   container-type: size;
   max-width: 680px;
-  width: 100%;
-  margin: 0 auto;
+  /* Full-bleed horizontally on phones so the court and player tokens are as large as possible. */
+  width: calc(100% + 20px);
+  margin: 0 -10px;
+}
+
+@media (min-width: 700px) {
+  .play-cards-body {
+    width: 100%;
+    margin: 0 auto;
+  }
 }
 
 .court-stage {
   position: relative;
-  width: min(100cqw, calc(100cqh * 100 / 112));
-  height: min(100cqh, calc(100cqw * 112 / 100));
+  container-type: inline-size;
+  width: min(100cqw, calc(100cqh * 100 / 130));
+  height: min(100cqh, calc(100cqw * 130 / 100));
   max-width: 100%;
   max-height: 100%;
-  aspect-ratio: 100 / 112;
-  border-radius: 14px;
+  aspect-ratio: 100 / 130;
+  border-radius: 12px;
   overflow: hidden;
   border: 1px solid var(--line);
   background: var(--court-oob);
@@ -2928,11 +2937,11 @@ textarea:focus {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: clamp(34px, 9.2cqw, 42px);
-  height: clamp(34px, 9.2cqw, 42px);
+  width: clamp(32px, 11.4cqw, 52px);
+  height: clamp(32px, 11.4cqw, 52px);
   border-radius: 50%;
   background: var(--surface);
-  border: 2.5px solid var(--accent);
+  border: 3px solid var(--accent);
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
   color: var(--text);
   font-weight: 800;
@@ -2955,7 +2964,7 @@ textarea:focus {
 }
 
 .token-badge {
-  font-size: clamp(14px, 3.8cqw, 17px);
+  font-size: clamp(14px, 4.7cqw, 21px);
   line-height: 1;
 }
 
@@ -2963,12 +2972,12 @@ textarea:focus {
   position: absolute;
   bottom: -4px;
   right: -6px;
-  padding: 1px 4px;
+  padding: 1px 5px;
   border-radius: 5px;
   background: var(--surface-2);
   border: 1px solid var(--line);
   color: var(--text-2);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 800;
   line-height: 1.1;
 }
@@ -2977,18 +2986,18 @@ textarea:focus {
   position: absolute;
   top: -6px;
   right: -7px;
-  font-size: 13px;
+  font-size: 15px;
   line-height: 1;
 }
 
 .token-name {
-  max-width: 96px;
-  padding: 2px 8px;
+  max-width: 114px;
+  padding: 2px 10px;
   border-radius: 999px;
   background: rgba(11, 15, 23, 0.92);
   border: 1px solid rgba(255, 255, 255, 0.14);
   color: #f4f6fb;
-  font-size: clamp(13px, 3.8cqw, 15px);
+  font-size: clamp(13px, 4.4cqw, 18px);
   font-weight: 800;
   line-height: 1.2;
   white-space: nowrap;
