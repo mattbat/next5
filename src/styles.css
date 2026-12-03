@@ -2571,3 +2571,497 @@ textarea:focus {
   display: flex;
   margin: -6px auto 16px;
 }
+
+/* Inline "Play cards" button in the On court heading row (adds no vertical height on Game Day). */
+.court-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex: none;
+  margin: 0 0 8px;
+}
+
+.court-head h2,
+.court-head .sheet-sub {
+  margin: 0;
+}
+
+.play-open-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.play-open-btn:active {
+  background: var(--accent-soft);
+}
+
+@media (max-height: 600px) {
+  .game-day .court-head {
+    margin-bottom: 4px;
+  }
+
+  .game-day .play-open-btn {
+    padding: 1px 8px;
+    font-size: 12px;
+  }
+}
+
+/* Fullscreen Play Cards modal (Offense, Defense, Inbounding Stack). */
+.play-cards {
+  --court-bg: #182234;
+  --court-oob: #101724;
+  --court-paint: rgba(255, 122, 26, 0.14);
+  --court-line: rgba(244, 246, 251, 0.52);
+  --court-line-strong: rgba(244, 246, 251, 0.78);
+  --court-arrow: #38bdf8;
+  --court-arrow-active: #ff7a1a;
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: var(--app-height, 100dvh);
+  padding: calc(var(--safe-top) + 10px) 12px calc(var(--safe-bottom) + 12px);
+  background: var(--bg);
+  color: var(--text);
+  overflow: hidden;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+:root[data-theme='light'] .play-cards {
+  --court-bg: #f6ead7;
+  --court-oob: #e5ecf4;
+  --court-paint: rgba(194, 65, 12, 0.14);
+  --court-line: rgba(30, 41, 59, 0.55);
+  --court-line-strong: rgba(15, 23, 42, 0.8);
+  --court-arrow: #0284c7;
+  --court-arrow-active: #c2410c;
+}
+
+.play-cards-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex: none;
+  max-width: 680px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.play-cards-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.play-cards-seg {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+
+.play-cards-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.play-cards-close {
+  min-height: 40px;
+  padding: 0 14px;
+  font-size: 15px;
+}
+
+.play-cards-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: none;
+  max-width: 680px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.play-cards-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.play-pills {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+.play-pills button {
+  min-height: 34px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.play-pills button.on {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.play-chip {
+  min-height: 36px;
+  padding: 0 11px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.play-chip.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.play-chip:active {
+  opacity: 0.82;
+}
+
+.stack-caption {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-2);
+  margin-left: auto;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.play-cards-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  container-type: size;
+  max-width: 680px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.court-stage {
+  position: relative;
+  width: min(100cqw, 100cqh);
+  height: min(100cqw, 100cqh);
+  max-width: 100%;
+  max-height: 100%;
+  aspect-ratio: 1 / 1;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: var(--court-oob);
+  box-shadow: var(--shadow);
+}
+
+.court-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.court-oob {
+  fill: var(--court-oob);
+}
+
+.court-oob-label {
+  fill: var(--text-3);
+  font-size: 2.7px;
+  font-weight: 700;
+  letter-spacing: 0.25px;
+}
+
+.court-floor {
+  fill: var(--court-bg);
+}
+
+.court-paint {
+  fill: var(--court-paint);
+}
+
+.court-line {
+  fill: none;
+  stroke: var(--court-line);
+  stroke-width: 0.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.court-line.outer {
+  stroke: var(--court-line-strong);
+  stroke-width: 0.9;
+}
+
+.court-line.dashed {
+  stroke-dasharray: 2 1.8;
+}
+
+.court-line.thin {
+  stroke-width: 0.55;
+}
+
+.court-line.hash {
+  stroke-width: 0.85;
+}
+
+.court-line.third-hash {
+  stroke: var(--accent);
+  stroke-width: 1.3;
+}
+
+.court-backboard {
+  stroke: var(--court-line-strong);
+  stroke-width: 1.2;
+  stroke-linecap: round;
+}
+
+.court-rim {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 0.95;
+}
+
+.court-arrow {
+  fill: none;
+  stroke: var(--court-arrow);
+  stroke-width: 1.05;
+  stroke-dasharray: 2.2 1.5;
+  stroke-linecap: round;
+  opacity: 0.9;
+}
+
+.court-annotation.active .court-arrow {
+  stroke: var(--court-arrow-active);
+  stroke-width: 1.4;
+  stroke-dasharray: none;
+  opacity: 1;
+}
+
+.court-annotation.done .court-arrow {
+  opacity: 0.45;
+}
+
+.court-arrow-head {
+  fill: var(--court-arrow);
+}
+
+.court-arrow-head.active {
+  fill: var(--court-arrow-active);
+}
+
+.court-step-bg {
+  fill: var(--court-arrow);
+}
+
+.court-annotation.active .court-step-bg {
+  fill: var(--court-arrow-active);
+}
+
+.court-step-num {
+  fill: #ffffff;
+  font-size: 3.1px;
+  font-weight: 800;
+}
+
+/* Draggable player tokens on the half court */
+.player-token {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: grab;
+  touch-action: none;
+  z-index: 2;
+  transition: left 550ms cubic-bezier(0.22, 1, 0.36, 1), top 550ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.player-token.dragging {
+  cursor: grabbing;
+  z-index: 10;
+  transition: none;
+}
+
+.player-token:focus-visible .token-disc {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.token-disc {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: clamp(32px, 8.5cqw, 42px);
+  height: clamp(32px, 8.5cqw, 42px);
+  border-radius: 50%;
+  background: var(--surface);
+  border: 2.5px solid var(--accent);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+  color: var(--text);
+  font-weight: 800;
+}
+
+.player-token.inbounder .token-disc {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--text);
+}
+
+.player-token.moving .token-disc {
+  border-color: var(--in);
+  box-shadow: 0 0 0 3px var(--in-bg), 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+
+.player-token.dragging .token-disc {
+  transform: scale(1.12);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);
+}
+
+.token-badge {
+  font-size: clamp(12px, 3.3cqw, 15px);
+  line-height: 1;
+}
+
+.token-pos {
+  position: absolute;
+  bottom: -4px;
+  right: -6px;
+  padding: 1px 4px;
+  border-radius: 5px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  color: var(--text-2);
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.token-ball {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  font-size: 13px;
+  line-height: 1;
+}
+
+.token-step {
+  position: absolute;
+  top: -6px;
+  left: -6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--court-arrow);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.player-token.moving .token-step {
+  background: var(--court-arrow-active);
+}
+
+.token-name {
+  max-width: 74px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(11, 15, 23, 0.86);
+  color: #f4f6fb;
+  font-size: clamp(10px, 2.7cqw, 12px);
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+
+:root[data-theme='light'] .token-name {
+  background: rgba(15, 23, 42, 0.88);
+  color: #ffffff;
+}
+
+.play-cards-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex: none;
+  max-width: 680px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.play-nav-btn {
+  min-width: 96px;
+  min-height: 44px;
+  padding: 0 16px;
+  font-size: 15px;
+}
+
+.play-dots {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.play-dot {
+  width: 10px;
+  height: 10px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: var(--line);
+  transition: width 160ms ease, background-color 160ms ease;
+}
+
+.play-dot.on {
+  width: 24px;
+  background: var(--accent);
+}

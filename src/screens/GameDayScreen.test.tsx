@@ -58,8 +58,8 @@ async function confirmIfWarned(user: ReturnType<typeof userEvent.setup>) {
 const savedGame = async (id: string) => (await db.games.get(id))!;
 const courtNames = () =>
   within(screen.getByRole('region', { name: 'On court now' }))
-    .getAllByRole('button')
-    .map((b) => b.querySelector('.court-name')!.textContent);
+    .getAllByRole('listitem')
+    .map((li) => li.querySelector('.court-name')!.textContent);
 
 describe('game day changes', () => {
   it('subs a player out now and credits both players for the segment', async () => {
@@ -379,5 +379,26 @@ describe('game day changes', () => {
     await waitFor(() => expect(courtNames()).toContain(nonCenterName));
     expect(courtNames()).not.toContain(centerName);
     expect((await savedGame(game.id)).events.at(-1)?.kind).toBe('swap-now');
+  });
+
+  it('opens play cards from the live game day screen and persists edits per unique lineup', async () => {
+    const user = userEvent.setup();
+    const game = await startLiveGame();
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: 'Play cards' }));
+    expect(screen.getByRole('dialog', { name: 'Play cards: Offense' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Next ›' }));
+    expect(screen.getByRole('dialog', { name: 'Play cards: Defense' })).toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: '3-2 Zone' }));
+    await waitFor(async () => {
+      const saved = await savedGame(game.id);
+      expect(Object.values(saved.playCards ?? {})[0]?.defense?.formation).toBe('3-2');
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Next ›' }));
+    expect(screen.getByRole('dialog', { name: 'Play cards: Inbounding Stack' })).toBeInTheDocument();
+    await user.click(screen.getAllByRole('button', { name: 'Done' }).at(-1)!);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });

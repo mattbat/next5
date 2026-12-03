@@ -1,9 +1,11 @@
 import { useState } from 'react';
+import { PlayCardsModal } from '../components/PlayCardsModal';
 import { Empty, Jersey, PositionChip, PositionCounts, Section, TopBar } from '../components/ui';
 import { slug } from '../data/backup';
-import { saveGame, sharedAway } from '../data/repo';
+import { saveGame, sharedAway, updateGamePlayCards } from '../data/repo';
 import { shareCsv } from '../data/share';
 import type { Game, GameEvent, Player, Team } from '../data/types';
+import { lineupKey } from '../domain/playCards';
 import {
   addSegments,
   benchFor,
@@ -119,6 +121,7 @@ function SharedLive({ game, team, byId }: { game: Game; team: Team; byId: Map<st
 type Sheet =
   | { kind: 'menu' }
   | { kind: 'share' }
+  | { kind: 'play-cards' }
   | { kind: 'player'; playerId: string }
   | { kind: 'choose-now'; outId: string; thenOut: boolean }
   | { kind: 'choose-next'; outId: string }
@@ -272,7 +275,12 @@ function Live({
       )}
 
       <section className="court" aria-label="On court now">
-        <h2>On court</h2>
+        <div className="court-head">
+          <h2>On court</h2>
+          <button type="button" className="play-open-btn" onClick={() => setSheet({ kind: 'play-cards' })}>
+            Play cards
+          </button>
+        </div>
         <ul>
           {current.map((slot) => (
             <li key={slot.playerId} className={goingOut.has(slot.playerId) ? 'leaving' : ''}>
@@ -374,6 +382,17 @@ function Live({
       )}
       {sheet?.kind === 'share' && (
         <ShareGameSheet game={game} team={team} roster={roster} onSent={close} onClose={close} />
+      )}
+      {sheet?.kind === 'play-cards' && (
+        <PlayCardsModal
+          lineup={current}
+          byId={byId}
+          positions={team.positions}
+          segmentTitle={label.text}
+          saved={game.playCards?.[lineupKey(current)]}
+          onSave={(updater) => void updateGamePlayCards(game.id, lineupKey(current), updater)}
+          onClose={close}
+        />
       )}
       {sheet?.kind === 'player' && player(sheet.playerId) && (
         <PlayerActionsSheet

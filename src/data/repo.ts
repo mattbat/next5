@@ -2,7 +2,7 @@ import { db } from './db';
 import { receivedHandoff, roleOf, type GameHandoff } from './handoff';
 import { DEFAULT_FORMAT, DEFAULT_POSITIONS, DEFAULT_RULES, DEMO_PLAYERS } from './defaults';
 import { STARTER_DRILLS } from './starterDrills';
-import type { Drill, Game, Player, Practice, Station, Team } from './types';
+import type { Drill, Game, LineupPlayCards, Player, Practice, Station, Team } from './types';
 
 /**
  * The only module that reads and writes storage. Screens call these
@@ -137,6 +137,30 @@ export async function saveGame(game: Game): Promise<void> {
  */
 export async function updateGame(id: string, changes: Partial<Omit<Game, 'id' | 'teamId' | 'createdAt'>>): Promise<void> {
   await db.games.update(id, { ...changes, updatedAt: Date.now() });
+}
+
+/**
+ * Updates one unique lineup's play cards from the latest saved copy of the game
+ * inside a transaction, so fast drags never overwrite concurrent game edits.
+ */
+export async function updateGamePlayCards(
+  gameId: string,
+  key: string,
+  change: (current: LineupPlayCards | undefined) => LineupPlayCards | undefined,
+): Promise<void> {
+  await db.transaction('rw', db.games, async () => {
+    const game = await db.games.get(gameId);
+    if (!game) return;
+    const nextMap: Partial<{ [k: string]: LineupPlayCards }> = { ...(game.playCards ?? {}) };
+    const updated = change(nextMap[key]);
+    if (updated && (updated.offense || updated.defense || updated.stack)) {
+      nextMap[key] = updated;
+    } else {
+      delete nextMap[key];
+    }
+    const playCards = Object.keys(nextMap).length > 0 ? nextMap : undefined;
+    await db.games.update(gameId, { playCards, updatedAt: Date.now() });
+  });
 }
 
 /** Adds or removes a player from the game's attendance; clears the plan and that player's locks (G1). */

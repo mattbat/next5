@@ -148,6 +148,14 @@ Fixed on 2026-11-08: quick taps on the practice length and drill minutes stepper
 
 Tests: `src/domain/practice.test.ts` (with property tests for team splits and dragging), `src/data/practice.test.ts`, `src/screens/Practice.test.tsx`, and `e2e/practice.spec.ts` (WebKit at 375×667 with a wide font). Help topic **Planning practices**.
 
+## 11b. Game play cards
+
+| ID | Status | Notes |
+|----|--------|-------|
+| PC1 | ✅ 📱 | **Play cards** button inline with **On court** on both the Plan (Segments view) and Game Day screens (`src/components/PlayCardsModal.tsx`, `src/components/HalfCourt.tsx`), adding zero vertical height on Game Day. Opens a fullscreen half-court deck (basket at top) for each unique 5-player lineup (`lineupKey` in `src/domain/playCards.ts`), stored in the optional unindexed `playCards` field on games (included in backups and Coach ↔ Assistant handoffs). |
+| PC2 | ✅ 📱 | Three cards in order: **Offense** (`1-2-2` / `2-2-1` auto-picked from lineup positions, with formation toggle), **Defense** (`2-3 Zone` default, plus `3-2 Zone` and `Box & 1`), and **Inbounding Stack** (Center defaults to baseline inbounder; 4 stack players single-file starting at the 3rd lane hash mark, with Left/Right lane mirroring). Every player token shows name, jersey/position, and drags freely anywhere on the court. Every card has a **↺ Reset** button that snaps players back to default spacing for whiteboard use. |
+| PC3 | ✅ 📱 | **Inbounding Stack** annotations and animation: toggleable directional cut arrows (`1` away from basket, `2` toward basket, `3` forward to inbounder, `4` pop back), recomputed dynamically when players are dragged or mirrored; **▶ Play all** and **Step 1→4** animation modes. Swipe left/right between cards; swiping left past the last card (or tapping **Done**) returns to the lineup screen. |
+
 ## 12. Documentation and help
 
 | ID | Status | Notes |
