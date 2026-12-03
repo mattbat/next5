@@ -2633,12 +2633,19 @@ textarea:focus {
   flex-direction: column;
   gap: 8px;
   height: var(--app-height, 100dvh);
-  padding: calc(var(--safe-top) + 10px) 12px calc(var(--safe-bottom) + 12px);
+  /* Extra top clearance below iOS's status-bar blur haze so the top row stays sharp. */
+  padding: calc(var(--safe-top) + 22px) 10px calc(var(--safe-bottom) + 12px);
   background: var(--bg);
   color: var(--text);
   overflow: hidden;
   -webkit-user-select: none;
   user-select: none;
+}
+
+@media (max-height: 600px) {
+  .play-cards {
+    padding-top: calc(var(--safe-top) + 10px);
+  }
 }
 
 :root[data-theme='light'] .play-cards {
@@ -2778,11 +2785,11 @@ textarea:focus {
 
 .court-stage {
   position: relative;
-  width: min(100cqw, 100cqh);
-  height: min(100cqw, 100cqh);
+  width: min(100cqw, calc(100cqh * 100 / 112));
+  height: min(100cqh, calc(100cqw * 112 / 100));
   max-width: 100%;
   max-height: 100%;
-  aspect-ratio: 1 / 1;
+  aspect-ratio: 100 / 112;
   border-radius: 14px;
   overflow: hidden;
   border: 1px solid var(--line);
@@ -2861,21 +2868,19 @@ textarea:focus {
 .court-arrow {
   fill: none;
   stroke: var(--court-arrow);
-  stroke-width: 1.05;
-  stroke-dasharray: 2.2 1.5;
+  stroke-width: 0.9;
   stroke-linecap: round;
-  opacity: 0.9;
+  opacity: 0.78;
 }
 
 .court-annotation.active .court-arrow {
   stroke: var(--court-arrow-active);
-  stroke-width: 1.4;
-  stroke-dasharray: none;
+  stroke-width: 1.25;
   opacity: 1;
 }
 
 .court-annotation.done .court-arrow {
-  opacity: 0.45;
+  opacity: 0.25;
 }
 
 .court-arrow-head {
@@ -2884,20 +2889,6 @@ textarea:focus {
 
 .court-arrow-head.active {
   fill: var(--court-arrow-active);
-}
-
-.court-step-bg {
-  fill: var(--court-arrow);
-}
-
-.court-annotation.active .court-step-bg {
-  fill: var(--court-arrow-active);
-}
-
-.court-step-num {
-  fill: #ffffff;
-  font-size: 3.1px;
-  font-weight: 800;
 }
 
 /* Draggable player tokens on the half court */
@@ -2914,7 +2905,11 @@ textarea:focus {
   cursor: grab;
   touch-action: none;
   z-index: 2;
-  transition: left 550ms cubic-bezier(0.22, 1, 0.36, 1), top 550ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: left 350ms cubic-bezier(0.22, 1, 0.36, 1), top 350ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.court-stage[data-animating='true'] .player-token {
+  transition: left 1400ms cubic-bezier(0.25, 0.8, 0.25, 1), top 1400ms cubic-bezier(0.25, 0.8, 0.25, 1);
 }
 
 .player-token.dragging {
@@ -2933,8 +2928,8 @@ textarea:focus {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: clamp(32px, 8.5cqw, 42px);
-  height: clamp(32px, 8.5cqw, 42px);
+  width: clamp(34px, 9.2cqw, 42px);
+  height: clamp(34px, 9.2cqw, 42px);
   border-radius: 50%;
   background: var(--surface);
   border: 2.5px solid var(--accent);
@@ -2960,7 +2955,7 @@ textarea:focus {
 }
 
 .token-badge {
-  font-size: clamp(12px, 3.3cqw, 15px);
+  font-size: clamp(14px, 3.8cqw, 17px);
   line-height: 1;
 }
 
@@ -2973,53 +2968,33 @@ textarea:focus {
   background: var(--surface-2);
   border: 1px solid var(--line);
   color: var(--text-2);
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 800;
   line-height: 1.1;
 }
 
 .token-ball {
   position: absolute;
-  top: -7px;
+  top: -6px;
   right: -7px;
   font-size: 13px;
   line-height: 1;
 }
 
-.token-step {
-  position: absolute;
-  top: -6px;
-  left: -6px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: var(--court-arrow);
-  color: #ffffff;
-  font-size: 10px;
-  font-weight: 800;
-  line-height: 1;
-}
-
-.player-token.moving .token-step {
-  background: var(--court-arrow-active);
-}
-
 .token-name {
-  max-width: 74px;
-  padding: 1px 6px;
+  max-width: 96px;
+  padding: 2px 8px;
   border-radius: 999px;
-  background: rgba(11, 15, 23, 0.86);
+  background: rgba(11, 15, 23, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   color: #f4f6fb;
-  font-size: clamp(10px, 2.7cqw, 12px);
-  font-weight: 700;
-  line-height: 1.25;
+  font-size: clamp(13px, 3.8cqw, 15px);
+  font-weight: 800;
+  line-height: 1.2;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
 }
 
 :root[data-theme='light'] .token-name {

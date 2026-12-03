@@ -21,30 +21,30 @@ import type { Lineup, PlayerId } from '../engine';
 export const CARD_ORDER: readonly PlayCardKind[] = ['offense', 'defense', 'stack'];
 
 export const COURT = {
-  baselineY: 10,
+  baselineY: 13.5,
   halfCourtY: 96,
   leftSidelineX: 4,
   rightSidelineX: 96,
   hoopX: 50,
-  hoopY: 18.5,
-  backboardY: 14.5,
+  hoopY: 21.5,
+  backboardY: 17.5,
   laneLeftX: 37,
   laneRightX: 63,
-  freeThrowY: 46,
+  freeThrowY: 47,
   /** Three lane hash marks going away from the baseline toward the free-throw line. */
-  laneHashesY: [22, 29, 36] as const,
-  /** Inbounder rests behind the baseline out-of-bounds. */
-  inbounderY: 5.5,
+  laneHashesY: [24, 30, 36] as const,
+  /** Inbounder rests behind the baseline out-of-bounds with headroom so the icon never clips. */
+  inbounderY: 7.5,
 } as const;
 
 export const THIRD_HASH_Y = COURT.laneHashesY[2];
 
 /** Bounds when dragging a player token on Offense/Defense vs Stack (which allows out-of-bounds). */
 export const COURT_BOUNDS = {
-  minX: 7,
-  maxX: 93,
-  minYInbounds: 15,
-  minYStack: 4.5,
+  minX: 8,
+  maxX: 92,
+  minYInbounds: 18,
+  minYStack: 6.5,
   maxY: 92,
 } as const;
 
@@ -175,10 +175,10 @@ const DEFENSE_2_3: readonly WeightedSlot[] = [
   { point: { x: 35, y: 54 }, weights: { G: 30, F: 18, C: 1, other: 10 } },
   { point: { x: 65, y: 54 }, weights: { G: 30, F: 18, C: 1, other: 10 } },
   // 1 center middle low
-  { point: { x: 50, y: 25 }, weights: { G: 1, F: 15, C: 30, other: 10 } },
-  // 2 forwards low outside
-  { point: { x: 21, y: 29 }, weights: { G: 5, F: 30, C: 20, other: 10 } },
-  { point: { x: 79, y: 29 }, weights: { G: 5, F: 30, C: 20, other: 10 } },
+  { point: { x: 50, y: 29 }, weights: { G: 1, F: 15, C: 30, other: 10 } },
+  // 2 forwards low outside, tight to the lane and low block
+  { point: { x: 28, y: 30 }, weights: { G: 5, F: 30, C: 20, other: 10 } },
+  { point: { x: 72, y: 30 }, weights: { G: 5, F: 30, C: 20, other: 10 } },
 ];
 
 const DEFENSE_3_2: readonly WeightedSlot[] = [
@@ -217,8 +217,8 @@ export function defaultDefensePositions(
 
 export const DEFAULT_STACK_SIDE: StackSide = 'right';
 
-/** Vertical coordinates of the 4 players in the stack, starting at the 3rd hash mark. */
-export const STACK_LINE_Y = [THIRD_HASH_Y, THIRD_HASH_Y + 11, THIRD_HASH_Y + 22, THIRD_HASH_Y + 33] as const;
+/** Vertical coordinates of the 4 players in the stack, starting at the 3rd hash mark with generous spacing so names never overlap. */
+export const STACK_LINE_Y = [THIRD_HASH_Y, THIRD_HASH_Y + 14.5, THIRD_HASH_Y + 29, THIRD_HASH_Y + 43.5] as const;
 
 export function stackLaneX(side: StackSide): number {
   return side === 'right' ? COURT.laneRightX : COURT.laneLeftX;
@@ -372,15 +372,15 @@ export function computeStackPlan(
       return { playerId: slot.playerId, step, from, to, label: 'Toward basket' };
     }
     if (step === 3) {
-      const to = clampPoint({ x: from.x, y: Math.max(21, from.y - 34) }, false);
-      // Slight arc toward the outside of the stack so the arrow is clearly visible before players clear out.
+      const to = clampPoint({ x: from.x, y: Math.max(23, from.y - 40) }, false);
+      // Gentle arc outside the stack so the arrow stays clear of stacked players.
       const control = clampPoint(
-        { x: from.x + awayDir * 9, y: (from.y + to.y) / 2 },
+        { x: from.x + awayDir * 11, y: (from.y + to.y) / 2 },
         false,
       );
       return { playerId: slot.playerId, step, from, to, control, label: 'Forward to inbounder' };
     }
-    const to = clampPoint({ x: from.x, y: from.y + 19 }, false);
+    const to = clampPoint({ x: from.x, y: from.y + 13 }, false);
     return { playerId: slot.playerId, step, from, to, label: 'Pop back' };
   });
 

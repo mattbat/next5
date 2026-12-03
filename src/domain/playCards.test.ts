@@ -76,13 +76,13 @@ describe('offense default positions', () => {
 });
 
 describe('defense default positions', () => {
-  it('places 2-3 zone with guards up top, center middle low, forwards low outside', () => {
+  it('places 2-3 zone with guards up top, center middle low, forwards tight to the lane and low block', () => {
     const pos = defaultDefensePositions(lineup2G2F1C, '2-3');
     expect([pos.g1!.x, pos.g2!.x].sort((a, b) => a - b)).toEqual([35, 65]);
     expect(pos.g1!.y).toBe(54);
-    expect(pos.c1).toEqual({ x: 50, y: 25 });
-    expect([pos.f1!.x, pos.f2!.x].sort((a, b) => a - b)).toEqual([21, 79]);
-    expect(pos.f1!.y).toBe(29);
+    expect(pos.c1).toEqual({ x: 50, y: 29 });
+    expect([pos.f1!.x, pos.f2!.x].sort((a, b) => a - b)).toEqual([28, 72]);
+    expect(pos.f1!.y).toBe(30);
   });
 
   it('places 3-2 zone with guards and forwards up top, centers down low', () => {
@@ -202,14 +202,14 @@ describe('inbounding stack defaults, mirroring, annotations and animation', () =
     const resolved = resolvePlayCards(lineup2G2F1C, {
       offense: { formation: '1-2-2', positions: { g1: { x: 120, y: 3 } } },
       defense: { formation: 'box-1', positions: { c1: { x: 40, y: 30 } } },
-      stack: { side: 'left', positions: { c1: { x: 37, y: 5 } } },
+      stack: { side: 'left', positions: { c1: { x: 37, y: 7.5 } } },
     });
     expect(resolved.offense.formation).toBe('1-2-2');
     expect(resolved.offense.positions.g1).toEqual(clampPoint({ x: 120, y: 3 }, false));
     expect(resolved.defense.formation).toBe('box-1');
     expect(resolved.defense.positions.c1).toEqual({ x: 40, y: 30 });
     expect(resolved.stack.side).toBe('left');
-    expect(resolved.stack.positions.c1).toEqual({ x: 37, y: 5 });
+    expect(resolved.stack.positions.c1).toEqual({ x: 37, y: 7.5 });
   });
 });
 

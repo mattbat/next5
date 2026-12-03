@@ -72,7 +72,7 @@ export function PlayCardsModal({
   onClose,
 }: PlayCardsModalProps) {
   const [cardIndex, setCardIndex] = useState(0);
-  const [showAnnotations, setShowAnnotations] = useState(true);
+  const [showAnnotations, setShowAnnotations] = useState(false);
   const [animStage, setAnimStage] = useState<AnimStage>(0);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
 

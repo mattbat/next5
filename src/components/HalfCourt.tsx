@@ -25,26 +25,32 @@ interface HalfCourtProps {
   onMove: (playerId: PlayerId, point: CourtPoint) => void;
 }
 
+/**
+ * SVG height for a 100-unit-wide half court. Slightly taller than square
+ * (100×112) so the baseline out-of-bounds strip has headroom and a 4-player
+ * stack has clean vertical room for larger player names on small phones.
+ */
+const VIEW_H = 112;
+const sy = (y: number) => (y * VIEW_H) / 100;
+
 function arrowPath(move: StackMove): string {
   const { from, to, control } = move;
-  if (control) return `M ${from.x} ${from.y} Q ${control.x} ${control.y} ${to.x} ${to.y}`;
-  return `M ${from.x} ${from.y} L ${to.x} ${to.y}`;
-}
+  const fx = from.x;
+  const fy = sy(from.y);
+  const tx = to.x;
+  const ty = sy(to.y);
+  const cx = control ? control.x : tx;
+  const cy = control ? sy(control.y) : ty;
+  // Pull the start outside the player disc so arrows stay clean and uncluttered.
+  const sdx = cx - fx;
+  const sdy = cy - fy;
+  const slen = Math.hypot(sdx, sdy) || 1;
+  const padStart = Math.min(6.2, slen * 0.25);
+  const sx = fx + (sdx / slen) * padStart;
+  const syStart = fy + (sdy / slen) * padStart;
 
-/** Label point for the small 1–4 step badge along a movement arrow. */
-function badgePoint(move: StackMove): CourtPoint {
-  const { from, to, control } = move;
-  if (control) {
-    // Midpoint of quadratic Bézier at t = 0.5
-    return {
-      x: 0.25 * from.x + 0.5 * control.x + 0.25 * to.x,
-      y: 0.25 * from.y + 0.5 * control.y + 0.25 * to.y,
-    };
-  }
-  return {
-    x: from.x + (to.x - from.x) * 0.58,
-    y: from.y + (to.y - from.y) * 0.58,
-  };
+  if (control) return `M ${sx} ${syStart} Q ${cx} ${cy} ${tx} ${ty}`;
+  return `M ${sx} ${syStart} L ${tx} ${ty}`;
 }
 
 /**
@@ -135,89 +141,84 @@ export function HalfCourt({
 
   return (
     <div ref={stageRef} className="court-stage" data-animating={animStage !== 0 ? 'true' : undefined}>
-      <svg className="court-svg" viewBox="0 0 100 100" aria-hidden="true">
+      <svg className="court-svg" viewBox={`0 0 100 ${VIEW_H}`} aria-hidden="true">
         <defs>
           <marker
             id={`${markerId}-arrow`}
             viewBox="0 0 10 10"
             refX="7.5"
             refY="5"
-            markerWidth="5.5"
-            markerHeight="5.5"
+            markerWidth="4.5"
+            markerHeight="4.5"
             orient="auto-start-reverse"
           >
-            <path d="M 0 1.2 L 8.5 5 L 0 8.8 z" className="court-arrow-head" />
+            <path d="M 0 1.6 L 8.5 5 L 0 8.4 z" className="court-arrow-head" />
           </marker>
           <marker
             id={`${markerId}-arrow-active`}
             viewBox="0 0 10 10"
             refX="7.5"
             refY="5"
-            markerWidth="6"
-            markerHeight="6"
+            markerWidth="5"
+            markerHeight="5"
             orient="auto-start-reverse"
           >
-            <path d="M 0 1.2 L 8.5 5 L 0 8.8 z" className="court-arrow-head active" />
+            <path d="M 0 1.6 L 8.5 5 L 0 8.4 z" className="court-arrow-head active" />
           </marker>
         </defs>
 
         {/* Out-of-bounds strip behind the baseline */}
-        <rect x="0" y="0" width="100" height={COURT.baselineY} className="court-oob" />
-        {allowBaseline && (
-          <text x="50" y="6.8" textAnchor="middle" className="court-oob-label">
-            BASELINE
-          </text>
-        )}
+        <rect x="0" y="0" width="100" height={sy(COURT.baselineY)} className="court-oob" />
 
         {/* Half-court hardwood floor */}
         <rect
           x={COURT.leftSidelineX}
-          y={COURT.baselineY}
+          y={sy(COURT.baselineY)}
           width={COURT.rightSidelineX - COURT.leftSidelineX}
-          height={COURT.halfCourtY - COURT.baselineY}
+          height={sy(COURT.halfCourtY - COURT.baselineY)}
           className="court-floor"
         />
 
         {/* Paint / lane */}
         <rect
           x={COURT.laneLeftX}
-          y={COURT.baselineY}
+          y={sy(COURT.baselineY)}
           width={COURT.laneRightX - COURT.laneLeftX}
-          height={COURT.freeThrowY - COURT.baselineY}
+          height={sy(COURT.freeThrowY - COURT.baselineY)}
           className="court-paint"
         />
 
         {/* Free-throw circle: solid bottom half, dashed top half */}
         <path
-          d={`M ${COURT.laneLeftX} ${COURT.freeThrowY} A 13 13 0 0 0 ${COURT.laneRightX} ${COURT.freeThrowY}`}
+          d={`M ${COURT.laneLeftX} ${sy(COURT.freeThrowY)} A 13 13 0 0 0 ${COURT.laneRightX} ${sy(COURT.freeThrowY)}`}
           className="court-line"
         />
         <path
-          d={`M ${COURT.laneLeftX} ${COURT.freeThrowY} A 13 13 0 0 1 ${COURT.laneRightX} ${COURT.freeThrowY}`}
+          d={`M ${COURT.laneLeftX} ${sy(COURT.freeThrowY)} A 13 13 0 0 1 ${COURT.laneRightX} ${sy(COURT.freeThrowY)}`}
           className="court-line dashed"
         />
 
         {/* 3-point arc */}
         <path
-          d={`M 9 ${COURT.baselineY} L 9 24 A 41.3 41.3 0 0 0 91 24 L 91 ${COURT.baselineY}`}
+          d={`M 9 ${sy(COURT.baselineY)} L 9 ${sy(26)} A 41.3 41.3 0 0 0 91 ${sy(26)} L 91 ${sy(COURT.baselineY)}`}
           className="court-line"
         />
 
         {/* Outer boundary (baseline, sidelines, half-court line) */}
         <rect
           x={COURT.leftSidelineX}
-          y={COURT.baselineY}
+          y={sy(COURT.baselineY)}
           width={COURT.rightSidelineX - COURT.leftSidelineX}
-          height={COURT.halfCourtY - COURT.baselineY}
+          height={sy(COURT.halfCourtY - COURT.baselineY)}
           className="court-line outer"
         />
 
         {/* Lane boundary */}
         <rect
           x={COURT.laneLeftX}
-          y={COURT.baselineY}
+          y={sy(COURT.baselineY)}
           width={COURT.laneRightX - COURT.laneLeftX}
-          height={COURT.freeThrowY - COURT.baselineY}
+          height={sy(COURT.freeThrowY - COURT.baselineY)}
           className="court-line"
         />
 
@@ -226,42 +227,47 @@ export function HalfCourt({
           <g key={hy}>
             <line
               x1={COURT.laneLeftX - 2.4}
-              y1={hy}
+              y1={sy(hy)}
               x2={COURT.laneLeftX}
-              y2={hy}
+              y2={sy(hy)}
               className={`court-line hash ${idx === 2 && stackSide === 'left' ? 'third-hash' : ''}`}
             />
             <line
               x1={COURT.laneRightX}
-              y1={hy}
+              y1={sy(hy)}
               x2={COURT.laneRightX + 2.4}
-              y2={hy}
+              y2={sy(hy)}
               className={`court-line hash ${idx === 2 && stackSide === 'right' ? 'third-hash' : ''}`}
             />
           </g>
         ))}
 
         {/* Restricted area arc */}
-        <path d="M 43 18.5 A 7 7 0 0 0 57 18.5" className="court-line thin" />
+        <path d={`M 43 ${sy(COURT.hoopY)} A 7 7 0 0 0 57 ${sy(COURT.hoopY)}`} className="court-line thin" />
 
         {/* Backboard & hoop */}
-        <line x1="43" y1={COURT.backboardY} x2="57" y2={COURT.backboardY} className="court-backboard" />
-        <line x1={COURT.hoopX} y1={COURT.backboardY} x2={COURT.hoopX} y2={COURT.hoopY - 2.4} className="court-rim" />
-        <circle cx={COURT.hoopX} cy={COURT.hoopY} r="2.4" className="court-rim" />
+        <line x1="43" y1={sy(COURT.backboardY)} x2="57" y2={sy(COURT.backboardY)} className="court-backboard" />
+        <line
+          x1={COURT.hoopX}
+          y1={sy(COURT.backboardY)}
+          x2={COURT.hoopX}
+          y2={sy(COURT.hoopY) - 2.4}
+          className="court-rim"
+        />
+        <circle cx={COURT.hoopX} cy={sy(COURT.hoopY)} r="2.4" className="court-rim" />
 
         {/* Center circle top arc at half-court line */}
-        <path d={`M 38 ${COURT.halfCourtY} A 12 12 0 0 1 62 ${COURT.halfCourtY}`} className="court-line" />
+        <path d={`M 38 ${sy(COURT.halfCourtY)} A 12 12 0 0 1 62 ${sy(COURT.halfCourtY)}`} className="court-line" />
 
-        {/* Stack movement annotations */}
+        {/* Stack movement annotations (simple directional arrows, no extra badges) */}
         {showAnnotations &&
           stackPlan?.moves.map((move) => {
             const isActive = animStage === 'all' || (typeof animStage === 'number' && animStage === move.step);
-            const isDone = typeof animStage === 'number' && animStage > move.step;
-            const badge = badgePoint(move);
+            const isDimmed = typeof animStage === 'number' && animStage > 0 && animStage !== move.step;
             return (
               <g
                 key={move.playerId}
-                className={`court-annotation ${isActive ? 'active' : isDone ? 'done' : ''}`}
+                className={`court-annotation ${isActive ? 'active' : isDimmed ? 'done' : ''}`}
                 data-testid={`stack-arrow-${move.step}`}
               >
                 <path
@@ -269,10 +275,6 @@ export function HalfCourt({
                   className="court-arrow"
                   markerEnd={`url(#${markerId}-${isActive ? 'arrow-active' : 'arrow'})`}
                 />
-                <circle cx={badge.x} cy={badge.y} r="3" className="court-step-bg" />
-                <text x={badge.x} y={badge.y + 1.1} textAnchor="middle" className="court-step-num">
-                  {move.step}
-                </text>
               </g>
             );
           })}
@@ -314,15 +316,10 @@ export function HalfCourt({
           >
             <span className="token-disc">
               <span className="token-badge">{number || pos || '•'}</span>
-              {number && pos && <span className="token-pos">{pos}</span>}
+              {!stackPlan && number && pos && <span className="token-pos">{pos}</span>}
               {isInbounder && (
                 <span className="token-ball" aria-hidden="true" title="Inbounder">
                   🏀
-                </span>
-              )}
-              {showAnnotations && move && (
-                <span className="token-step" aria-hidden="true">
-                  {move.step}
                 </span>
               )}
             </span>

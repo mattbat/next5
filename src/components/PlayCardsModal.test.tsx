@@ -168,14 +168,13 @@ describe('PlayCardsModal', () => {
     await user.click(screen.getByRole('tab', { name: 'Inbounding Stack' }));
     expect(screen.getByRole('heading', { name: 'Inbounding Stack' })).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: 'Right lane' })).toBeChecked();
-    expect(screen.getByTestId('stack-arrow-1')).toBeInTheDocument();
-    expect(screen.getByTestId('stack-arrow-4')).toBeInTheDocument();
-
-    // Toggle arrows off and back on
-    await user.click(screen.getByRole('button', { name: 'Arrows: On' }));
+    // Arrows default to off for a clean court; toggle on and back off.
     expect(screen.queryByTestId('stack-arrow-1')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Arrows: Off' }));
     expect(screen.getByTestId('stack-arrow-1')).toBeInTheDocument();
+    expect(screen.getByTestId('stack-arrow-4')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Arrows: On' }));
+    expect(screen.queryByTestId('stack-arrow-1')).not.toBeInTheDocument();
 
     // Toggle Left lane mirrors coordinates
     const harper = screen.getByRole('button', { name: /Harper/ });

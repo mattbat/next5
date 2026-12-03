@@ -25,14 +25,15 @@ test.describe('Play cards on iPhone', () => {
     await dialog.getByRole('radio', { name: 'Box & 1' }).click();
     await expect(dialog.getByRole('radio', { name: 'Box & 1' })).toBeChecked();
 
-    // Move to Inbounding Stack: verify arrows toggle, left/right side, and step animation
+    // Move to Inbounding Stack: arrows default to off, toggle on/off, left/right side, and step animation
     await dialog.getByRole('button', { name: 'Next ›' }).click();
     await expect(dialog.getByRole('heading', { name: 'Inbounding Stack' })).toBeVisible();
-    await expect(dialog.getByTestId('stack-arrow-1')).toBeVisible();
-    await dialog.getByRole('button', { name: 'Arrows: On' }).click();
-    await expect(dialog.getByTestId('stack-arrow-1')).toHaveCount(0);
+    await expect(dialog.locator('[data-testid^="stack-arrow-"]')).toHaveCount(0);
     await dialog.getByRole('button', { name: 'Arrows: Off' }).click();
-    await expect(dialog.getByTestId('stack-arrow-1')).toBeVisible();
+    await expect(dialog.locator('[data-testid^="stack-arrow-"]')).toHaveCount(4);
+    await expect(dialog.getByTestId('stack-arrow-3')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Arrows: On' }).click();
+    await expect(dialog.locator('[data-testid^="stack-arrow-"]')).toHaveCount(0);
 
     await dialog.getByRole('radio', { name: 'Left lane' }).click();
     await expect(dialog.getByRole('radio', { name: 'Left lane' })).toBeChecked();
