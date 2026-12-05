@@ -24,13 +24,15 @@ async function expectImagesLoaded(page: Page) {
 test('a first-time coach sees the intro, fitting the screen, and can start with the demo team', async ({ page }) => {
   await page.goto('./');
   await expect(page.getByRole('heading', { name: 'Fair subs, one tap at a time' })).toBeVisible();
-  for (let i = 0; i < 6; i++) {
+  // Six cards, and a seventh asking about watch taps where the browser can send notifications.
+  const cards = await page.evaluate(() => (typeof Notification !== 'undefined' && 'serviceWorker' in navigator ? 7 : 6));
+  for (let i = 0; i < cards; i++) {
     // Each card fits on one screen, with its buttons in reach.
     await expectImagesLoaded(page);
     await expectNoHorizontalScroll(page);
     const fits = await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight + 1);
     expect(fits, `card ${i + 1} fits without scrolling`).toBe(true);
-    if (i < 5) await page.getByRole('button', { name: 'Next', exact: true }).click();
+    if (i < cards - 1) await page.getByRole('button', { name: 'Next', exact: true }).click();
   }
   await page.getByRole('button', { name: 'Try the demo team' }).click();
   await expect(page.getByRole('heading', { name: 'Demo Hoopers' })).toBeVisible();

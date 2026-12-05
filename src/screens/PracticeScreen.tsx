@@ -1,36 +1,42 @@
 import { useEffect, useState, type CSSProperties } from 'react';
-import { Empty, Info, Jersey, Section, Segmented, Stepper, TopBar } from '../components/ui';
-import { deletePractice, editPractice, newId, togglePracticeAttending, updatePractice, updateStation } from '../data/repo';
-import { shareText } from '../data/share';
+import { Empty, Info, Jersey, PositionChips, Section, Segmented, Sheet, Stepper, TopBar } from '../components/ui';
+import { deletePractice, editPractice, newId, toggleStationPlayer, togglePracticeAttending, updatePractice, updateStation } from '../data/repo';
+import { shareFile, shareText } from '../data/share';
 import type { Drill, Player, Practice, PracticeBlock, StationGroup, Team } from '../data/types';
 import {
   addTime,
   alwaysBring,
   blockFor,
   blockStarts,
-  coachesIn,
   drillName,
   equipmentList,
   formatTime,
   groupLabel,
+  inOtherStations,
+  notInAnyStation,
   lateBlocks,
   moveBlock,
   movePlayer,
   needsFullCourt,
   parentText,
   plannedMinutes,
-  practicePlanText,
+  rotationCount,
+  rotationLength,
   splitTeams,
+  stationPlayerIds,
+  stationPlayerNames,
   startPractice,
-  stationCardText,
   undoRun,
   withUndo,
   type DrillIndex,
 } from '../domain/practice';
 import { formatGameDate } from '../domain/game';
+import { coachesPlan, coachesPlanText } from '../domain/practicePlan';
 import { useBlockDrag } from '../hooks/useBlockDrag';
 import { usePracticeData } from '../hooks/usePracticeData';
 import { navigate, paths } from '../router';
+import { unlock } from '../practiceSound';
+import { askForNotices } from '../timerNotice';
 import { HelpLink } from '../help/parts';
 import { DrillPicker } from './DrillSheet';
 
@@ -59,6 +65,7 @@ interface PlanProps {
 
 function Plan({ practice, team, roster, drills, drillIndex }: PlanProps) {
   const [picking, setPicking] = useState<{ blockId: string | null } | null>(null);
+  const [choosing, setChoosing] = useState<{ blockId: string; index: number } | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const done = practice.status === 'done';
   const live = practice.status === 'live';
@@ -100,6 +107,10 @@ function Plan({ practice, team, roster, drills, drillIndex }: PlanProps) {
     }));
 
   const start = async () => {
+    // Ready the timer's sound while this is still a tap (iPhone needs one).
+    unlock();
+    // Watch taps are on by default; iPhone only asks permission from a tap.
+    void askForNotices();
     let started = false;
     await editPractice(practice.id, (p) => {
       const run = startPractice(p, Date.now());
@@ -111,6 +122,19 @@ function Plan({ practice, team, roster, drills, drillIndex }: PlanProps) {
   };
 
   const share = async (title: string, text: string) => setMessage(await shareText(title, text));
+
+  // The PDF library is loaded only now, so it isn't part of the app's first load.
+  const sharePdf = async () => {
+    setMessage('Making the PDF…');
+    try {
+      const { buildPlanPdf, practicePdfName } = await import('../data/practicePdf');
+      const pdf = await buildPlanPdf(coachesPlan(practice, team, drillIndex, roster), `${team.name} practice plan`);
+      const outcome = await shareFile(practicePdfName(practice.date), pdf, 'application/pdf');
+      setMessage(outcome === 'cancelled' ? 'Sharing cancelled.' : outcome === 'shared' ? 'Plan shared.' : 'PDF downloaded.');
+    } catch {
+      setMessage('Couldn’t make the PDF. Try the text plan instead.');
+    }
+  };
 
   return (
     <main className="screen with-footer">
@@ -166,6 +190,7 @@ function Plan({ practice, team, roster, drills, drillIndex }: PlanProps) {
               itemStyle={drag.itemStyle(i)}
               isDragged={drag.dragging === i}
               practice={practice}
+              roster={roster}
               block={block}
               index={i}
               start={starts[i] ?? null}
@@ -174,6 +199,7 @@ function Plan({ practice, team, roster, drills, drillIndex }: PlanProps) {
               done={done}
               onChange={(change) => changeBlock(block.id, change)}
               onAddStation={() => setPicking({ blockId: block.id })}
+              onChoose={(stationIndex) => setChoosing({ blockId: block.id, index: stationIndex })}
             />
           ))}
         </ol>
@@ -189,23 +215,16 @@ function Plan({ practice, team, roster, drills, drillIndex }: PlanProps) {
       {!done && <Equipment practice={practice} team={team} drillIndex={drillIndex} />}
 
       <Section title="Share">
-        <p className="hint">As text for Messages, Mail or Notes, where you can also print it. Skill levels are never included.</p>
+        <p className="hint">The coaches’ plan has every drill with its times, coaches, players, equipment and coaching points, so a coach can run practice from it. Skill levels are never included.</p>
         <div className="share-buttons">
-          <button type="button" className="btn secondary wide" onClick={() => void share('Practice plan', practicePlanText(practice, team, drillIndex, roster))}>
-            Full plan for coaches
+          <button type="button" className="btn secondary wide" onClick={() => void share('Practice plan', coachesPlanText(practice, team, drillIndex, roster))}>
+            Coaches’ plan
           </button>
-          {coachesIn(practice).map((coach) => (
-            <button
-              key={coach}
-              type="button"
-              className="btn secondary wide"
-              onClick={() => void share(`Practice: ${coach}`, stationCardText(practice, team, drillIndex, roster, coach))}
-            >
-              Station card: {coach}
-            </button>
-          ))}
+          <button type="button" className="btn secondary wide" onClick={() => void sharePdf()}>
+            Coaches’ plan (PDF)
+          </button>
           <button type="button" className="btn secondary wide" onClick={() => void share('Practice for parents', parentText(practice, team, drillIndex))}>
-            One-pager for parents
+            Parents
           </button>
         </div>
       </Section>
@@ -237,6 +256,10 @@ function Plan({ practice, team, roster, drills, drillIndex }: PlanProps) {
         </footer>
       )}
 
+      {choosing && (
+        <PlayersSheet practice={practice} team={team} roster={roster} drillIndex={drillIndex} {...choosing} onClose={() => setChoosing(null)} />
+      )}
+
       {picking && (
         <DrillPicker
           drills={drills}
@@ -246,6 +269,71 @@ function Plan({ practice, team, roster, drills, drillIndex }: PlanProps) {
         />
       )}
     </main>
+  );
+}
+
+/** Hand-picks the players for a custom station (PR4). A player is in one drill per block. */
+function PlayersSheet({
+  practice,
+  team,
+  roster,
+  drillIndex,
+  blockId,
+  index,
+  onClose,
+}: {
+  practice: Practice;
+  team: Team;
+  roster: Player[];
+  drillIndex: DrillIndex;
+  blockId: string;
+  index: number;
+  onClose: () => void;
+}) {
+  const block = practice.blocks.find((b) => b.id === blockId);
+  const station = block?.stations[index];
+  if (!block || !station) return null;
+  const byId = new Map(roster.map((p) => [p.id, p]));
+  const attending = practice.attending
+    .map((id) => byId.get(id))
+    .filter((p): p is Player => !!p)
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const elsewhere = inOtherStations(practice, block, index);
+  const picked = station.players ?? [];
+  const idle = block.stations.length > 1 ? notInAnyStation(practice, block) : [];
+  const idleNames = stationPlayerNames({ attending: practice.attending, teams: practice.teams }, { group: 'custom', players: idle }, roster);
+  return (
+    <Sheet title={`Players for ${drillName(drillIndex, station.drillId)}`} onClose={onClose}>
+      {attending.length === 0 ? (
+        <p className="hint">Nobody is marked as attending. Mark who is coming under Attending first.</p>
+      ) : (
+        <>
+          <p className="hint">A player is in one drill at a time in this block. Ticking someone moves them here.</p>
+          <ul className="list">
+            {attending.map((p) => (
+              <li key={p.id}>
+                <label className="list-item check">
+                  <Jersey number={p.number} />
+                  <span className="list-title">
+                    {p.name}
+                    {elsewhere.has(p.id) && !picked.includes(p.id) && <span className="list-sub">In another drill</span>}
+                  </span>
+                  <PositionChips skills={p.skills} positions={team.positions} />
+                  <input
+                    type="checkbox"
+                    checked={picked.includes(p.id)}
+                    onChange={() => void toggleStationPlayer(practice.id, blockId, index, p.id)}
+                    aria-label={`${p.name} in this drill`}
+                  />
+                  <span className="checkmark" aria-hidden />
+                </label>
+              </li>
+            ))}
+          </ul>
+          {idleNames && <p className="hint">Not in a drill yet: {idleNames}</p>}
+        </>
+      )}
+    </Sheet>
   );
 }
 
@@ -336,6 +424,7 @@ function Details({ practice }: { practice: Practice }) {
 
 function BlockCard({
   practice,
+  roster,
   block,
   index,
   start,
@@ -344,6 +433,7 @@ function BlockCard({
   done,
   onChange,
   onAddStation,
+  onChoose,
   lateBy,
   dragHandle,
   itemRef,
@@ -351,6 +441,7 @@ function BlockCard({
   isDragged,
 }: {
   practice: Practice;
+  roster: Player[];
   block: PracticeBlock;
   index: number;
   start: number | null;
@@ -359,6 +450,8 @@ function BlockCard({
   done: boolean;
   onChange: (change: (b: PracticeBlock) => PracticeBlock | null) => void;
   onAddStation: () => void;
+  /** Opens the player picker for a custom station. */
+  onChoose: (stationIndex: number) => void;
   /** Minutes past the target length this block ends, or null if it finishes in time (PR4a). */
   lateBy: number | null;
   dragHandle: ReturnType<ReturnType<typeof useBlockDrag>['handleProps']> | null;
@@ -389,7 +482,7 @@ function BlockCard({
         )}
         <span className="block-when">
           {running ? 'Now' : when}
-          {stations && ' · Stations'}
+          {stations && (rotationCount(block) > 1 ? ` · Rotate every ${rotationLength(block)}` : ' · Stations')}
         </span>
         {editable ? (
           <Stepper label="minutes" value={block.minutes} min={1} max={90} onChange={(minutes) => onChange((b) => ({ ...b, minutes: Math.min(90, Math.max(1, b.minutes + (minutes > block.minutes ? 1 : -1))) }))}
@@ -404,6 +497,24 @@ function BlockCard({
         <p className="late-tag">
           {running ? 'Running late: ' : ''}ends {lateBy} min past your {practice.length} min
         </p>
+      )}
+      {editable && stations && (
+        <div className="station-mode">
+          <Segmented<'parallel' | 'rotate'>
+            label="How the stations run"
+            value={block.rotate ? 'rotate' : 'parallel'}
+            onChange={(mode) => onChange((b) => ({ ...b, rotate: mode === 'rotate' }))}
+            options={[
+              { value: 'parallel', label: 'Parallel' },
+              { value: 'rotate', label: 'Rotate' },
+            ]}
+          />
+          {block.rotate && (
+            <p className="hint">
+              Groups move to the next station every {rotationLength(block)}, with a beep. The groups below are where they start.
+            </p>
+          )}
+        </div>
       )}
       <ul className="stations">
         {block.stations.map((s, si) => (
@@ -434,13 +545,30 @@ function BlockCard({
                 <Segmented<StationGroup>
                   label={`Group for ${drillName(drillIndex, s.drillId)}`}
                   value={s.group}
-                  onChange={(group) => void updateStation(practice.id, block.id, si, { group })}
+                  onChange={(group) => {
+                    void updateStation(practice.id, block.id, si, { group });
+                    // Picking Custom the first time goes straight to choosing.
+                    if (group === 'custom' && !s.players?.length) onChoose(si);
+                  }}
                   options={[
                     { value: 'all', label: 'All' },
                     { value: 'A', label: 'A' },
                     { value: 'B', label: 'B' },
+                    { value: 'custom', label: 'Custom' },
                   ]}
                 />
+                {s.group === 'custom' && (
+                  <button
+                    type="button"
+                    className="link small station-players"
+                    aria-label={`Choose players for ${drillName(drillIndex, s.drillId)}`}
+                    onClick={() => onChoose(si)}
+                  >
+                    {stationPlayerIds(practice, s).length === 0
+                      ? 'Choose players'
+                      : `${stationPlayerIds(practice, s).length} ${stationPlayerIds(practice, s).length === 1 ? 'player' : 'players'}: ${stationPlayerNames(practice, s, roster)} · Choose`}
+                  </button>
+                )}
               </div>
             ) : (
               (s.coach || s.group !== 'all') && (

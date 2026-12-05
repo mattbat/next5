@@ -177,7 +177,7 @@ export interface Drill extends Record {
 }
 
 /** Who goes to a station: everyone, or scrimmage team A or B (PR5). */
-export type StationGroup = 'all' | 'A' | 'B';
+export type StationGroup = 'all' | 'A' | 'B' | 'custom';
 
 /** One drill in a block; several stations in a block run at the same time (PR4). */
 export interface Station {
@@ -185,6 +185,8 @@ export interface Station {
   /** Which coach runs it, e.g. "Coach Sam". Optional. */
   coach: string;
   group: StationGroup;
+  /** Hand-picked players when group is 'custom'. Kept if the group changes, so switching back restores them. */
+  players?: PlayerId[];
   /** How it went (PR8). */
   rating?: 'up' | 'down';
   note?: string;
@@ -194,6 +196,17 @@ export interface PracticeBlock {
   id: string;
   minutes: number;
   stations: Station[];
+  /**
+   * With several stations: true when the groups rotate through every station,
+   * the block's time split evenly between them (PR4b). Otherwise (the default)
+   * the stations run side by side for the whole block.
+   */
+  rotate?: boolean;
+  /**
+   * Minutes added with +1 min to each rotation while it ran (PR4b), so the
+   * other rotations keep their share. Already counted in `minutes`.
+   */
+  added?: number[];
   skipped: boolean;
   /** How long it really took, once finished (PR7). */
   actualSeconds?: number;
@@ -229,6 +242,12 @@ export interface Practice extends Record {
   /** Index of the block running while live. */
   current: number;
   clock: PracticeClock;
+  /**
+   * When Start practice was tapped (ms since 1970), so pace is measured
+   * against the time of day, paused time included (PR7d). Missing on
+   * practices started before it was kept.
+   */
+  startedAt?: number;
   wentWell: string;
   improve: string;
   /** The run state before the last timer button, so Undo can put it back (PR7a). */

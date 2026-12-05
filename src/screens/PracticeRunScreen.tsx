@@ -1,26 +1,36 @@
 import { useEffect, useRef, useState } from 'react';
+import { LinkedText } from '../components/LinkedText';
 import { Empty, TopBar } from '../components/ui';
 import { editPractice } from '../data/repo';
 import type { Player, Practice } from '../data/types';
 import {
   addMinute,
   drillName,
+  elapsedMs,
   finishPractice,
   formatClock,
+  groupFrom,
   groupLabel,
   lateBlocks,
   nextBlock,
   pauseClock,
+  practicePace,
   remainingMs,
   resumeClock,
+  rotationAt,
+  rotationEnds,
+  rotatingGroupLabel,
   skipBlock,
+  stationPlayerNames,
   undoRun,
   withUndo,
   type DrillIndex,
 } from '../domain/practice';
 import { usePracticeData } from '../hooks/usePracticeData';
 import { useWakeLock } from '../hooks/useWakeLock';
-import { beep, setSoundOn, soundOn, unlock } from '../practiceSound';
+import { beepPlan } from '../domain/beeps';
+import { nowPlaying as nowPlayingInfo, timeOfDay } from '../domain/nowPlaying';
+import { beep, leaveTrack, playTrack, setSoundOn, setTrackControls, soundOn, stopTrack, unlock } from '../practiceSound';
 import { navigate, paths } from '../router';
 import { Rating } from './PracticeScreen';
 
@@ -68,18 +78,24 @@ function Run({ practice, roster, drillIndex, now }: { practice: Practice; roster
   const [sound, setSound] = useState(soundOn);
   const block = practice.blocks[practice.current]!;
   const remaining = remainingMs(practice, now());
+  const elapsed = elapsedMs(practice.clock, now());
+  // When the groups rotate through the stations (PR4b).
+  const rotation = rotationAt(block, elapsed);
+  const rotating = rotation.count > 1;
   const upcoming = practice.blocks.slice(practice.current + 1).filter((b) => !b.skipped);
-  const byId = new Map(roster.map((p) => [p.id, p.name]));
   // Blocks done or skipped so far count, so skipping one doesn't renumber the rest.
   const active = practice.blocks.filter((b, i) => i <= practice.current || !b.skipped);
   const position = practice.current + 1;
   // Drills that won't finish within the target length at this pace (PR4a).
   const late = lateBlocks(practice, now());
+  // Ahead of or behind the practice's target length (PR7d).
+  const pace = practicePace(practice, now());
   const lateNames = practice.blocks
     .filter((b) => late.has(b.id))
     .map((b) => b.stations.map((s) => drillName(drillIndex, s.drillId)).join(' + '));
 
-  // Beep once at one minute left and three times at zero, once per block.
+  // Beep once at one minute left and three times at zero, once per block;
+  // twice at each rotation.
   const beeped = useRef<{ block: string; at: Set<string> }>({ block: block.id, at: new Set() });
   useEffect(() => {
     if (beeped.current.block !== block.id) beeped.current = { block: block.id, at: new Set() };
@@ -88,11 +104,43 @@ function Run({ practice, roster, drillIndex, now }: { practice: Practice; roster
       marks.add('minute');
       beep(1);
     }
+    rotationEnds(block)
+      .slice(0, -1)
+      .forEach((end, i) => {
+        if (elapsed >= end && elapsed < end + 5_000 && !marks.has(`rotate${i}`)) {
+          marks.add(`rotate${i}`);
+          beep(2);
+        }
+      });
     if (remaining <= 0 && remaining > -5_000 && !marks.has('zero')) {
       marks.add('zero');
       beep(3);
     }
   });
+
+  // With "Beep when locked" on, the rest of the block plays as one track with
+  // the beeps on it, so they come even when the phone is locked (PR7c). It is
+  // made again whenever the clock or the block changes.
+  const nowPlaying = nowPlayingInfo(practice, drillIndex, now());
+  const trackKey = JSON.stringify([
+    sound,
+    block.id,
+    block.minutes,
+    block.added,
+    block.rotate,
+    block.stations.length,
+    practice.clock,
+    nowPlaying.title,
+    nowPlaying.artist,
+    nowPlaying.album,
+    nowPlaying.art,
+  ]);
+  useEffect(() => {
+    if (sound) playTrack(beepPlan(practice, now()), nowPlaying);
+    else stopTrack();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- trackKey covers what the plan reads.
+  }, [trackKey]);
+  useEffect(() => leaveTrack, []);
 
   // Every timer button can be undone, in case of a wrong tap (PR7a).
   const act = (label: string, change: (p: Practice) => Partial<Practice> | null, then?: () => void) =>
@@ -105,9 +153,28 @@ function Run({ practice, roster, drillIndex, now }: { practice: Practice; roster
   };
   const next = () => act(last ? 'Finish practice' : 'Next', (p) => nextBlock(p, now()), last ? toReview : undefined);
   const skip = () => act('Skip', (p) => skipBlock(p, now()), last ? toReview : undefined);
+  const pauseOrResume = (pause: boolean) => act(pause ? 'Pause' : 'Resume', (p) => (pause ? pauseClock(p, now()) : resumeClock(p, now())));
+
+  // The lock screen and Apple Watch buttons (PR7c): ⏯ pauses and resumes the
+  // clock, ⏭ is Next. Each can be undone here like a tap on the screen.
+  const controls = useRef({ running, next, pauseOrResume });
+  useEffect(() => {
+    controls.current = { running, next, pauseOrResume };
+  });
+  useEffect(() => {
+    setTrackControls({
+      play: () => {
+        if (!controls.current.running) controls.current.pauseOrResume(false);
+      },
+      pause: () => {
+        if (controls.current.running) controls.current.pauseOrResume(true);
+      },
+      next: () => controls.current.next(),
+    });
+  }, []);
 
   return (
-    <main className="screen with-footer practice-run" onPointerDown={unlock}>
+    <main className="screen with-footer practice-run" onClick={unlock} onTouchEnd={unlock}>
       <TopBar
         title={`Block ${position} of ${active.length}`}
         back={paths.practice(practice.id)}
@@ -119,18 +186,34 @@ function Run({ practice, roster, drillIndex, now }: { practice: Practice; roster
       />
       {wake.failed && <p className="hint">The screen may lock during practice. Keep the phone awake in Settings → Display & Brightness.</p>}
 
-      <section className={`run-clock ${remaining < 0 ? 'over' : remaining <= 60_000 ? 'soon' : ''}`} aria-label="Time left">
-        <span className="run-time" role="timer" aria-live="off">
-          {formatClock(remaining)}
-        </span>
-        <span className="run-sub">{running ? (remaining < 0 ? 'Over time' : 'left') : 'Paused'}</span>
-      </section>
+      {/* This drill's countdown beside the whole practice's pace (PR7d). */}
+      <div className="run-duo">
+        <section className={`run-box run-clock ${remaining < 0 ? 'over' : remaining <= 60_000 ? 'soon' : ''}`} aria-label="Time left">
+          <span className="run-box-label">Drill</span>
+          <span className="run-time" role="timer" aria-live="off">
+            {formatClock(remaining)}
+          </span>
+          <span className="run-sub">{running ? (remaining < 0 ? 'Over time' : 'left') : 'Paused'}</span>
+        </section>
+        <section className={`run-box run-pace ${pace.state}`} aria-label="Practice">
+          <span className="run-box-label">Practice</span>
+          <span className="run-time">{pace.state === 'onTime' ? '✓' : pace.minutes}</span>
+          <span className="run-sub">{pace.state === 'onTime' ? 'on time' : `min ${pace.state}`}</span>
+          {pace.deadline !== null && <span className="run-deadline">target {timeOfDay(pace.deadline)}</span>}
+        </section>
+      </div>
+      {rotating && (
+        <p className={`run-rotation ${rotation.index < rotation.count - 1 && rotation.remaining <= 30_000 ? 'soon' : ''}`}>
+          Rotation {rotation.index + 1} of {rotation.count}
+          {rotation.index < rotation.count - 1 ? ` · rotate in ${formatClock(rotation.remaining)}` : ' · last one'}
+        </p>
+      )}
 
       <div className="run-controls">
-        <button type="button" className="btn secondary" onClick={() => act(running ? 'Pause' : 'Resume', (p) => (running ? pauseClock(p, now()) : resumeClock(p, now())))}>
+        <button type="button" className="btn secondary" onClick={() => pauseOrResume(running)}>
           {running ? 'Pause' : 'Resume'}
         </button>
-        <button type="button" className="btn secondary" onClick={() => act('+1 min', addMinute)}>
+        <button type="button" className="btn secondary" onClick={() => act('+1 min', (p) => addMinute(p, now()))}>
           +1 min
         </button>
         <button type="button" className="btn secondary" onClick={skip}>
@@ -152,22 +235,21 @@ function Run({ practice, roster, drillIndex, now }: { practice: Practice; roster
       <ul className="run-stations">
         {block.stations.map((s, i) => {
           const drill = drillIndex.get(s.drillId);
-          const players =
-            s.group === 'all'
-              ? ''
-              : practice.teams[s.group]
-                  .map((id) => byId.get(id))
-                  .filter((n): n is string => !!n)
-                  .sort((a, b) => a.localeCompare(b))
-                  .join(', ');
+          // When the groups rotate, this station has the group that started at another (PR4b).
+          const from = groupFrom(block, i, rotation.index);
+          const players = stationPlayerNames(practice, from, roster);
           return (
             <li key={i} className="run-station">
               <h2>{drillName(drillIndex, s.drillId)}</h2>
               <p className="station-meta">
-                {[s.coach, groupLabel(s.group), drill?.court === 'full' ? 'Full court' : 'Half court'].filter(Boolean).join(' · ')}
+                {[s.coach, rotating ? rotatingGroupLabel(from, drillIndex) : groupLabel(from.group), drill?.court === 'full' ? 'Full court' : 'Half court'].filter(Boolean).join(' · ')}
               </p>
               {players && <p className="hint">{players}</p>}
-              {drill?.notes.trim() && <p className="run-notes">{drill.notes.trim()}</p>}
+              {drill?.notes.trim() && (
+                <p className="run-notes">
+                  <LinkedText text={drill.notes.trim()} />
+                </p>
+              )}
               {drill && drill.equipment.length > 0 && <p className="hint">Needs: {drill.equipment.join(', ')}</p>}
               <Rating practiceId={practice.id} blockId={block.id} index={i} station={s} />
             </li>
@@ -185,7 +267,7 @@ function Run({ practice, roster, drillIndex, now }: { practice: Practice; roster
       )}
 
       <label className="toggle-label run-sound">
-        <span>Beep at 1 minute and at 0</span>
+        <span>{rotating ? 'Beep to rotate, at 1 minute and at 0' : 'Beep at 1 minute and at 0'}</span>
         <input
           type="checkbox"
           role="switch"

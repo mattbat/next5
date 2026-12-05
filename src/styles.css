@@ -119,11 +119,22 @@ input:focus {
   border-color: var(--accent);
 }
 
-input[type='date'] {
+/* iOS draws date and time inputs its own way: a different height for time, and
+   a built-in minimum width that pushes two side by side off a narrow phone. */
+input[type='date'],
+input[type='time'] {
   -webkit-appearance: none;
   appearance: none;
   display: flex;
   align-items: center;
+  height: var(--tap);
+  min-width: 0;
+}
+
+input[type='date']::-webkit-date-and-time-value,
+input[type='time']::-webkit-date-and-time-value {
+  margin: 0;
+  text-align: left;
 }
 
 .sr-only {
@@ -570,6 +581,15 @@ input[type='date'] {
   gap: 12px;
 }
 
+/* Fields share the row and may shrink below their input's natural width. */
+.field-row > .field {
+  min-width: 0;
+}
+
+.field-row > .field.grow {
+  flex: 1 1 0;
+}
+
 .field.number {
   width: 84px;
 }
@@ -592,6 +612,19 @@ input[type='date'] {
 
 .row.stack .segmented {
   width: 100%;
+}
+
+.sound-check {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.sound-check-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 10px;
 }
 
 .row-label {
@@ -843,6 +876,8 @@ input[type='date'] {
   max-height: 92dvh;
   margin: 0 auto;
   overflow-y: auto;
+  /* Don't hand a swipe on to the page behind; containScroll() covers iOS. */
+  overscroll-behavior: contain;
   padding: 8px 16px calc(var(--safe-bottom) + 16px);
   background: var(--surface);
   border-radius: 20px 20px 0 0;
@@ -2079,6 +2114,16 @@ button.sub-in {
   margin: 0;
 }
 
+.intro-ask {
+  width: 100%;
+  max-width: 34ch;
+  margin-top: 20px;
+}
+
+.intro-ask .link {
+  align-self: center;
+}
+
 .intro-footer .link {
   align-self: center;
 }
@@ -2163,8 +2208,12 @@ textarea:focus {
   gap: 6px;
 }
 
+/* Filter tags: rows set inline (up to three), filled column by column, scrolling sideways if they still don't fit. */
 .tag-picker.scroll {
-  flex-wrap: nowrap;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: max-content;
+  justify-content: start;
   overflow-x: auto;
   margin: 8px -16px 0;
   padding: 0 16px 4px;
@@ -2258,6 +2307,14 @@ textarea:focus {
   font-variant-numeric: tabular-nums;
 }
 
+.station-mode {
+  margin: 4px 0 6px;
+}
+
+.station-mode .hint {
+  margin: 4px 0 0;
+}
+
 .stations {
   list-style: none;
   margin: 0;
@@ -2289,26 +2346,27 @@ textarea:focus {
   margin-left: auto;
 }
 
+/* Coach, group and picked players each get their own full-width row, so four group options fit on a narrow phone. */
 .station-edit {
   display: flex;
+  flex-direction: column;
   gap: 8px;
-  align-items: center;
+  align-items: stretch;
   margin-top: 4px;
 }
 
 .station-edit .coach-input {
-  flex: 1;
-  min-width: 0;
+  width: 100%;
   min-height: 40px;
 }
 
-.station-edit .segmented {
-  flex: none;
+.station-edit .segmented button {
+  min-height: 34px;
 }
 
-.station-edit .segmented button {
-  padding: 0 10px;
-  min-height: 34px;
+.station-edit .station-players {
+  align-self: flex-start;
+  text-align: left;
 }
 
 .station-meta {
@@ -2416,19 +2474,37 @@ textarea:focus {
   min-width: 2px;
 }
 
-/* Running a practice (PR7). */
-.run-clock {
+/* Running a practice (PR7): this drill's countdown beside the practice's pace (PR7d). */
+.run-duo {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 4px 0 8px;
+}
+
+.run-box {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 12px 0 8px;
+  padding: 10px 8px 12px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  min-width: 0;
+}
+
+.run-box-label {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-2);
 }
 
 .run-time {
   font-family: var(--font-display);
-  font-size: 84px;
+  font-size: 56px;
   font-weight: 800;
-  line-height: 1;
+  line-height: 1.05;
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
 }
@@ -2444,6 +2520,52 @@ textarea:focus {
 .run-sub {
   color: var(--text-2);
   font-weight: 600;
+}
+
+.run-deadline {
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.run-pace.ahead {
+  background: var(--in-bg);
+}
+
+.run-pace.ahead .run-time {
+  color: var(--in);
+}
+
+.run-pace.behind {
+  background: var(--out-bg);
+}
+
+.run-pace.behind .run-time {
+  color: var(--out);
+}
+
+.run-pace.ahead .run-sub,
+.run-pace.ahead .run-deadline,
+.run-pace.ahead .run-box-label {
+  color: var(--in-text);
+}
+
+.run-pace.behind .run-sub,
+.run-pace.behind .run-deadline,
+.run-pace.behind .run-box-label {
+  color: var(--out-text);
+}
+
+.run-rotation {
+  margin: 0 0 10px;
+  text-align: center;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.run-rotation.soon {
+  color: var(--warn);
 }
 
 .run-controls {
@@ -2483,6 +2605,7 @@ textarea:focus {
 }
 
 .run-notes {
+  overflow-wrap: anywhere;
   margin: 8px 0 0;
   font-size: 16px;
   line-height: 1.4;

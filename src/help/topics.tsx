@@ -654,7 +654,12 @@ export const TOPICS: Topic[] = [
           </li>
           <li>
             Have more than one coach? Tap <b>+ Station</b> to run another drill at the same time, and type who runs each
-            one. Set a station to <b>A</b> or <b>B</b> to send one scrimmage team to it.
+            one. Set a station to <b>A</b> or <b>B</b> to send one scrimmage team to it, or to <b>Custom</b> to pick the
+            players yourself, for example guards at one drill and centers at another. The list shows each player’s
+            positions; a player is in one drill at a time, so ticking someone already in another drill moves them. Stations run in{' '}
+            <b>Parallel</b> for the whole block, or tap <b>Rotate</b> to split the time between them: the groups start
+            where you set them, the timer beeps twice when it’s time to move to the next station, and the timer screen
+            shows who’s where now.
           </li>
           <li>
             Under <b>Scrimmage teams</b>, tap <b>Balanced</b> (by skill level and position) or <b>Random</b>. Tap a player
@@ -667,19 +672,22 @@ export const TOPICS: Topic[] = [
         </p>
         <h2>Share it</h2>
         <p>
-          <b>Full plan for coaches</b>, a <b>Station card</b> for each coach (only their drills, groups and coaching
-          points) and a <b>One-pager for parents</b> (when, how long and what you’ll work on) go out as text through
-          Messages, Mail or Notes, where you can also print them.
+          <b>Coaches’ plan</b> is one detailed plan for every coach: each drill with its start and end time, who coaches it,
+          which players are there, the equipment and the coaching points, so a coach can run practice from it alone. With
+          rotating stations it lists each rotation and who is at which station. It goes out as text through Messages, Mail or
+          Notes, or tap <b>Coaches’ plan (PDF)</b> for a file sized for a phone. Web links in the coaching points are tappable.{' '}
+          <b>Parents</b> is a short one-pager (when, how long and what you’ll work on).
         </p>
         <h2>Run it</h2>
         <p>
           <b>Start practice</b> shows a big countdown for the current drill, with its coaching points and who’s in each
           group. <b>Pause</b>, <b>+1 min</b>, <b>Skip</b> and <b>Next</b> do what they say. It beeps at one minute left and
-          at zero, keeps the screen on, and keeps time even if you close the app. Tap 👍 or 👎 on a drill as you go. Tapped the wrong button? <b>↶ Undo</b> under the timer puts it back, and the timer screen warns you when you’re running late.
+          at zero, keeps the screen on, and keeps time even if you close the app. Beside the countdown, <b>Practice</b> shows how many minutes ahead (green) or behind (red) you’ll finish, against your start time plus the practice length. It goes by the clock on the wall, so a late start and time spent paused count. Tap 👍 or 👎 on a drill as you go. Tapped the wrong button? <b>↶ Undo</b> under the timer puts it back, and the timer screen warns you when you’re running late.
         </p>
         <Tip>
-          iPhone only plays the beep after you’ve tapped the practice screen once, so tap <b>Pause</b> and <b>Resume</b>{' '}
-          or anywhere on it when you start.
+          Beeps play on silent and with the phone locked. While it’s locked, your lock screen and Apple Watch show the
+          drill, when it ends and what’s next, and the watch’s ⏯ and ⏭ pause or go to the next drill. Choose the sound and
+          watch taps, and test them, in <b>Settings → Practice timer</b>.
         </Tip>
         <h2>Afterwards</h2>
         <p>

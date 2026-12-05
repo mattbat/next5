@@ -4,6 +4,46 @@ What changed in each release of next5, in plain words for coaches. Newest first.
 
 Changes that are merged but not released yet wait as notes in [`changes/`](changes/README.md). See "Releases" in the README for how a release is made.
 
+## 0.7.1 (2026-12-01)
+
+### Improved
+
+- Apple Watch taps at 1 minute left and time's up are now on by default. New coaches are asked in the welcome cards; if you set up before, next5 asks the first time you tap Start practice. Turn them off in Settings → Practice timer.
+
+## 0.7.0 (2026-12-01)
+
+### New
+
+- See at a glance whether practice will finish on time: the timer shows how many minutes ahead or behind you are, and so does your Apple Watch. It goes by the time of day, so a late start or a long pause counts.
+
+### Fixed
+
+- Practice beeps now play on iPhone, even with the silent switch on or the phone locked. Pick a beep, whistle, chime or buzzer, and test it, in Settings → Practice timer. With the phone locked, the lock screen and your Apple Watch show the drill, when it ends, what’s next and each station’s coach, and the watch’s ⏯ and ⏭ buttons pause the clock or go to the next drill. Turn on “Tap my Apple Watch at 1 minute left and time’s up” there to feel those on your wrist.
+
+## 0.6.1 (2026-11-25)
+
+### Fixed
+
+- Equipment with the amount in brackets, like “Balls (1 per 2 players)”, now shows correctly on the Bring list instead of “Balls (1”.
+
+## 0.6.0 (2026-11-25)
+
+### New
+
+- Share one detailed Coaches’ plan, as text or as a PDF made for your phone: every drill with its start and end time, coach, players, equipment and coaching points, so a coach can run practice from it alone. Rotating stations list who is where in each rotation. Web links in coaching points are now tappable. The separate station cards are gone, and the parent one-pager is now called Parents.
+
+## 0.5.0 (2026-11-25)
+
+### New
+
+- Practice stations can now be set to Custom: pick exactly which players go to a drill, for example guards at one station and centers at another. Each player can be in one drill at a time.
+- Stations can rotate: tap Rotate on a block with several stations and its time is split evenly between them, with a double beep when it’s time to move to the next station. Parallel (the default) keeps everyone at one station for the whole block.
+
+### Fixed
+
+- A new practice no longer scrolls sideways on a narrow iPhone, and the Date and Start boxes are the same height. The drill filters now sit in up to three rows, so there's less sideways scrolling to find a tag.
+- Swiping up or down on a pop-up (like choosing players for a drill) no longer scrolls the screen behind it.
+
 ## 0.4.0 (2026-11-12)
 
 ### New

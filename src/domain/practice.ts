@@ -23,14 +23,39 @@ export function plannedMinutes(practice: Pick<Practice, 'blocks'>): number {
   return activeBlocks(practice).reduce((sum, b) => sum + b.minutes, 0);
 }
 
+/** What the projection reads: the run state, plus the start time and when Start was tapped for time-of-day pace. */
+type Timing = Pick<Practice, 'blocks' | 'status' | 'current' | 'clock'> & Partial<Pick<Practice, 'startedAt' | 'date' | 'time'>>;
+
+/** The planned start ("18:00" on the practice's date), in ms, or null if no time is set. */
+function plannedStart(practice: Partial<Pick<Practice, 'date' | 'time'>>): number | null {
+  const [h, m] = (practice.time ?? '').split(':').map(Number);
+  const [y, mo, d] = (practice.date ?? '').split('-').map(Number);
+  if (!practice.time || h === undefined || m === undefined || !y || !mo || !d) return null;
+  return new Date(y, mo - 1, d, h, m).getTime();
+}
+
+/**
+ * When the practice's time counts from (ms), for pace by the time of day
+ * (PR7d): the planned start time, as a gym booking is, if Start was tapped
+ * within an hour of it; otherwise when Start was tapped. Null before Start
+ * was ever recorded.
+ */
+export function practiceStart(practice: Partial<Pick<Practice, 'startedAt' | 'date' | 'time'>>): number | null {
+  if (practice.startedAt === undefined) return null;
+  const planned = plannedStart(practice);
+  return planned !== null && Math.abs(practice.startedAt - planned) <= 60 * 60_000 ? planned : practice.startedAt;
+}
+
 /**
  * When each block ends, in minutes from the start of practice; null for a
- * skipped block (PR4a). Before practice it's the plan. While it runs,
- * finished blocks count for how long they really took and the current one
- * for at least as long as it has been running, so running over pushes the
- * rest later.
+ * skipped block (PR4a). Before practice it's the plan. While it runs, it goes
+ * by the time of day (PR7d): the current block ends now plus whatever is
+ * left of it, so paused time and a late start count, and the rest follow as
+ * planned. Finished blocks count for how long they really took. (Practices
+ * started before the start time was kept go by the clock alone.)
  */
-export function blockEnds(practice: Pick<Practice, 'blocks' | 'status' | 'current' | 'clock'>, now: number): (number | null)[] {
+export function blockEnds(practice: Timing, now: number): (number | null)[] {
+  const start = practice.status === 'live' ? practiceStart(practice) : null;
   let at = 0;
   return practice.blocks.map((b, i) => {
     if (practice.status !== 'planned' && i < practice.current) {
@@ -40,6 +65,10 @@ export function blockEnds(practice: Pick<Practice, 'blocks' | 'status' | 'curren
     }
     if (b.skipped) return null;
     const running = practice.status === 'live' && i === practice.current;
+    if (running && start !== null) {
+      at = (now - start + Math.max(0, remainingMs(practice, now))) / 60_000;
+      return at;
+    }
     at += running ? Math.max(b.minutes, elapsedMs(practice.clock, now) / 60_000) : b.minutes;
     return at;
   });
@@ -49,7 +78,7 @@ export function blockEnds(practice: Pick<Practice, 'blocks' | 'status' | 'curren
  * The blocks that won't finish within the practice's target length (PR4a),
  * with how far past it each ends, in whole minutes (at least 1).
  */
-export function lateBlocks(practice: Pick<Practice, 'blocks' | 'status' | 'current' | 'clock' | 'length'>, now: number): Map<string, number> {
+export function lateBlocks(practice: Timing & Pick<Practice, 'length'>, now: number): Map<string, number> {
   const late = new Map<string, number>();
   if (practice.status === 'done') return late;
   blockEnds(practice, now).forEach((end, i) => {
@@ -58,6 +87,35 @@ export function lateBlocks(practice: Pick<Practice, 'blocks' | 'status' | 'curre
     }
   });
   return late;
+}
+
+/** Whether practice is set to finish before, after or on its target length (PR7d). */
+export interface Pace {
+  state: 'ahead' | 'behind' | 'onTime';
+  /** Whole minutes ahead or behind; 0 when on time. */
+  minutes: number;
+  /** When practice should end (ms): its start plus its length; null before Start. */
+  deadline: number | null;
+}
+
+/**
+ * How far ahead of or behind its target length practice will finish at this
+ * pace (PR7d), from the same projection as the late warning (`blockEnds`),
+ * by the time of day: a late start and paused time count. Behind rounds up
+ * (so it matches the late warning) and ahead rounds down; on time is less
+ * than a minute to spare.
+ */
+export function practicePace(practice: Timing & Pick<Practice, 'length'>, now: number): Pace {
+  const ends = blockEnds(practice, now).filter((e): e is number => e !== null);
+  const finish = ends.length > 0 ? Math.max(...ends) : 0;
+  const spare = practice.length - finish;
+  const start = practice.status === 'live' ? practiceStart(practice) : null;
+  const deadline = start === null ? null : start + practice.length * 60_000;
+  // Rounded the cautious way, for a gym booked to a set time: behind rounds
+  // up, exactly as the late warning does, and ahead rounds down.
+  if (spare < -0.01) return { state: 'behind', minutes: Math.max(1, Math.ceil(-spare - 0.01)), deadline };
+  const ahead = Math.floor(spare + 0.01);
+  return ahead >= 1 ? { state: 'ahead', minutes: ahead, deadline } : { state: 'onTime', minutes: 0, deadline };
 }
 
 /** True when any drill still in the plan needs the full court (PR4). */
@@ -93,6 +151,10 @@ const SAME_ITEM: Record<string, string> = {
 export function parseEquipment(text: string): { key: string; name: string; amount: string } {
   let name = text.trim();
   let amount = '';
+  // An amount in brackets at the end: "Balls (1 per 2 players)", "Cones (6)".
+  // Rewritten as "1 Balls per 2 players" and "6 Cones", which the rules below read.
+  const bracket = /\s*\(\s*(a|an|one|\d+(?:\s*[–-]\s*\d+)?)(\s+[^)]*?)?\s*\)$/i.exec(name);
+  if (bracket) name = `${bracket[1]} ${name.slice(0, bracket.index)}${bracket[2] ?? ''}`;
   const count = /^(a|an|one|\d+(?:\s*[–-]\s*\d+)?)\s+/i.exec(name);
   if (count) {
     const n = count[1]!.toLowerCase();
@@ -252,10 +314,10 @@ const nextActive = (blocks: PracticeBlock[], after: number) => blocks.findIndex(
 type RunState = Pick<Practice, 'blocks' | 'current' | 'clock' | 'status'>;
 
 /** Starts the practice on its first block that isn't skipped, or null if every block is. */
-export function startPractice(practice: Pick<Practice, 'blocks'>, now: number): RunState | null {
+export function startPractice(practice: Pick<Practice, 'blocks'>, now: number): (RunState & Pick<Practice, 'startedAt'>) | null {
   const first = nextActive(practice.blocks, -1);
   if (first === -1) return null;
-  return { blocks: practice.blocks, status: 'live', current: first, clock: { startedAt: now, elapsed: 0 } };
+  return { blocks: practice.blocks, status: 'live', current: first, clock: { startedAt: now, elapsed: 0 }, startedAt: now };
 }
 
 export function pauseClock(practice: Pick<Practice, 'clock'>, now: number): Pick<Practice, 'clock'> {
@@ -266,10 +328,78 @@ export function resumeClock(practice: Pick<Practice, 'clock'>, now: number): Pic
   return practice.clock.startedAt === null ? { clock: { startedAt: now, elapsed: practice.clock.elapsed } } : { clock: practice.clock };
 }
 
-/** Adds a minute to the current block. */
-export function addMinute(practice: Pick<Practice, 'blocks' | 'current'>): Pick<Practice, 'blocks'> {
+// Rotating stations (PR4b)
+
+/** How many rotations a block has: one per station when the groups rotate, else 1. */
+export const rotationCount = (block: Pick<PracticeBlock, 'stations' | 'rotate'>): number =>
+  block.rotate && block.stations.length > 1 ? block.stations.length : 1;
+
+/**
+ * When each rotation ends, in ms from the start of the block. The planned
+ * time is split evenly, to the second; a minute added with +1 min goes only
+ * to the rotation it was added in. The last one ends with the block.
+ */
+export function rotationEnds(block: Pick<PracticeBlock, 'minutes' | 'stations' | 'rotate' | 'added'>): number[] {
+  const count = rotationCount(block);
+  const added = Array.from({ length: count }, (_, i) => (count > 1 ? (block.added?.[i] ?? 0) : 0));
+  const extra = added.reduce((sum, m) => sum + m, 0);
+  const share = (Math.max(0, block.minutes - extra) * 60) / count;
+  const ends: number[] = [];
+  let addedSoFar = 0;
+  for (let i = 0; i < count; i++) {
+    addedSoFar += added[i]!;
+    ends.push(i === count - 1 ? block.minutes * 60_000 : (Math.round(share * (i + 1)) + addedSoFar * 60) * 1000);
+  }
+  return ends;
+}
+
+export interface RotationNow {
+  /** 0-based; stays on the last rotation once the block runs over. */
+  index: number;
+  count: number;
+  /** Ms until this rotation ends; negative once the block runs over. */
+  remaining: number;
+}
+
+/** Which rotation is running `elapsed` ms into the block. */
+export function rotationAt(block: Pick<PracticeBlock, 'minutes' | 'stations' | 'rotate' | 'added'>, elapsed: number): RotationNow {
+  const ends = rotationEnds(block);
+  const found = ends.findIndex((end) => elapsed < end);
+  const index = found === -1 ? ends.length - 1 : found;
+  return { index, count: ends.length, remaining: ends[index]! - elapsed };
+}
+
+/**
+ * The station whose group is at `station` during rotation `rotation`. The
+ * groups as planned are where everyone starts; at each rotation every group
+ * (its team or hand-picked players) moves on to the next station, and from
+ * the last back to the first.
+ */
+export function groupFrom(block: Pick<PracticeBlock, 'stations' | 'rotate'>, station: number, rotation: number): Station {
+  const count = rotationCount(block);
+  const from = count > 1 ? (((station - rotation) % count) + count) % count : station;
+  return block.stations[from]!;
+}
+
+/** "4:00", "3:20": one rotation's length. */
+export function rotationLength(block: Pick<PracticeBlock, 'minutes' | 'stations' | 'rotate'>): string {
+  return formatClock(rotationEnds({ ...block, added: undefined })[0]!);
+}
+
+/**
+ * Adds a minute to the current block. When its groups rotate, the minute
+ * goes to the rotation running now; the others keep their time.
+ */
+export function addMinute(practice: Pick<Practice, 'blocks' | 'current' | 'clock'>, now: number): Pick<Practice, 'blocks'> {
   return {
-    blocks: practice.blocks.map((b, i) => (i === practice.current ? { ...b, minutes: b.minutes + 1 } : b)),
+    blocks: practice.blocks.map((b, i) => {
+      if (i !== practice.current) return b;
+      const count = rotationCount(b);
+      if (count === 1) return { ...b, minutes: b.minutes + 1 };
+      const { index } = rotationAt(b, elapsedMs(practice.clock, now));
+      const added = Array.from({ length: count }, (_, k) => (b.added?.[k] ?? 0) + (k === index ? 1 : 0));
+      return { ...b, minutes: b.minutes + 1, added };
+    }),
   };
 }
 
@@ -329,7 +459,7 @@ export function undoRun(practice: Practice): Partial<Practice> | null {
 export interface TagStat {
   tag: string;
   minutes: number;
-  /** Share of practice time, 0–100. Can add up to more than 100: drills have several tags, and stations run together. */
+  /** Share of practice time, 0–100. Can add up to more than 100: drills have several tags, and stations can run side by side. */
   percent: number;
 }
 
@@ -363,6 +493,8 @@ export function practiceStats(practices: Practice[], drills: DrillIndex): Practi
     for (const block of activeBlocks(practice)) {
       const minutes = blockMinutes(block);
       total += minutes;
+      // When the groups rotate, each drill gets its share of the block (PR4b).
+      const share = minutes / rotationCount(block);
       for (const station of block.stations) {
         const drill = drills.get(station.drillId);
         const stat = byDrill.get(station.drillId) ?? {
@@ -375,13 +507,13 @@ export function practiceStats(practices: Practice[], drills: DrillIndex): Practi
           down: 0,
         };
         stat.uses++;
-        stat.minutes += minutes;
+        stat.minutes += share;
         if (practice.date > stat.lastDate) stat.lastDate = practice.date;
         if (station.rating === 'up') stat.up++;
         if (station.rating === 'down') stat.down++;
         byDrill.set(station.drillId, stat);
         const tags = drill && drill.tags.length > 0 ? drill.tags : ['Untagged'];
-        for (const tag of tags) tagMinutes.set(tag, (tagMinutes.get(tag) ?? 0) + minutes);
+        for (const tag of tags) tagMinutes.set(tag, (tagMinutes.get(tag) ?? 0) + share);
       }
     }
   }
@@ -450,7 +582,7 @@ export function blockStarts(practice: Pick<Practice, 'blocks'>): (number | null)
 }
 
 /** "6:08 PM" with a start time, else "0:08" into practice. */
-function startLabel(practice: Pick<Practice, 'time'>, minutes: number): string {
+export function startLabel(practice: Pick<Practice, 'time'>, minutes: number): string {
   if (practice.time) return formatTime(addTime(practice.time, minutes));
   return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`;
 }
@@ -467,74 +599,87 @@ export function coachesIn(practice: Pick<Practice, 'blocks'>): string[] {
   return names;
 }
 
-const GROUP_LABEL: Record<StationGroup, string> = { all: 'Everyone', A: 'Team A', B: 'Team B' };
-export const groupLabel = (group: StationGroup) => GROUP_LABEL[group];
+type Attendance = Pick<Practice, 'attending' | 'teams'>;
 
-function heading(practice: Practice, team: Team): string {
-  const when = [formatGameDate(practice.date), practice.time ? formatTime(practice.time) : ''].filter(Boolean).join(', ');
-  return `${team.name} practice · ${when} · ${plannedMinutes(practice)} min`;
+/**
+ * Who a station is for (PR4): 'all' is everyone attending, A and B are the
+ * scrimmage teams, and custom is the hand-picked players who are still
+ * attending.
+ */
+export function stationPlayerIds(practice: Attendance, station: Pick<Station, 'group' | 'players'>): string[] {
+  if (station.group === 'all') return practice.attending;
+  if (station.group === 'custom') return (station.players ?? []).filter((id) => practice.attending.includes(id));
+  return practice.teams[station.group];
 }
 
-function names(ids: string[], roster: Player[]): string {
+/** The names of a station's players, sorted; empty for everyone (no need to list them). */
+export function stationPlayerNames(practice: Attendance, station: Pick<Station, 'group' | 'players'>, roster: Player[]): string {
+  return station.group === 'all' ? '' : names(stationPlayerIds(practice, station), roster);
+}
+
+/**
+ * Picks a player for (or takes them off) a custom station (PR4). A player
+ * can be in only one drill at a time in a block, so picking removes them
+ * from the block's other custom stations. Other blocks are untouched.
+ */
+export function setStationPlayer(blocks: PracticeBlock[], blockId: string, stationIndex: number, playerId: string, picked: boolean): PracticeBlock[] {
+  return blocks.map((b) =>
+    b.id !== blockId
+      ? b
+      : {
+          ...b,
+          stations: b.stations.map((s, i) => {
+            const has = (s.players ?? []).includes(playerId);
+            if (i === stationIndex) {
+              if (picked) return has ? s : { ...s, players: [...(s.players ?? []), playerId] };
+              return has ? { ...s, players: (s.players ?? []).filter((id) => id !== playerId) } : s;
+            }
+            // Also clears picks kept on a station switched to All/A/B, so switching it back can't double-book anyone.
+            return picked && has ? { ...s, players: (s.players ?? []).filter((id) => id !== playerId) } : s;
+          }),
+        },
+  );
+}
+
+/** Attending players already in another station of this block: another custom, team A/B or everyone station. */
+export function inOtherStations(practice: Attendance, block: Pick<PracticeBlock, 'stations'>, stationIndex: number): Set<string> {
+  const ids = new Set<string>();
+  block.stations.forEach((s, i) => {
+    if (i === stationIndex) return;
+    for (const id of stationPlayerIds(practice, s)) if (practice.attending.includes(id)) ids.add(id);
+  });
+  return ids;
+}
+
+/** Attending players in none of the block's stations. */
+export function notInAnyStation(practice: Attendance, block: Pick<PracticeBlock, 'stations'>): string[] {
+  const inDrill = new Set(block.stations.flatMap((s) => stationPlayerIds(practice, s)));
+  return practice.attending.filter((id) => !inDrill.has(id));
+}
+
+const GROUP_LABEL: Record<StationGroup, string> = { all: 'Everyone', A: 'Team A', B: 'Team B', custom: 'Custom' };
+export const groupLabel = (group: StationGroup) => GROUP_LABEL[group];
+
+/** A group as it rotates (PR4b): "Team A", or "Post work group" for players picked for that drill. */
+export function rotatingGroupLabel(from: Pick<Station, 'group' | 'drillId'>, drills: DrillIndex): string {
+  return from.group === 'custom' ? `${drillName(drills, from.drillId)} group` : GROUP_LABEL[from.group];
+}
+
+/** "Sat, Nov 28, 6:00 PM": the date, and the start time if set. */
+export const whenLabel = (practice: Pick<Practice, 'date' | 'time'>): string =>
+  [formatGameDate(practice.date), practice.time ? formatTime(practice.time) : ''].filter(Boolean).join(', ');
+
+export function heading(practice: Practice, team: Team): string {
+  return `${team.name} practice · ${whenLabel(practice)} · ${plannedMinutes(practice)} min`;
+}
+
+export function names(ids: string[], roster: Player[]): string {
   const byId = new Map(roster.map((p) => [p.id, p.name]));
   return ids
     .map((id) => byId.get(id))
     .filter((n): n is string => !!n)
     .sort((a, b) => a.localeCompare(b))
     .join(', ');
-}
-
-function stationLine(s: Station, drills: DrillIndex): string {
-  const parts = [drillName(drills, s.drillId), s.coach.trim(), s.group === 'all' ? '' : GROUP_LABEL[s.group]];
-  return parts.filter(Boolean).join(' · ');
-}
-
-/** The whole plan for coaches (PR10): read-only, for a message, Notes or printing. */
-export function practicePlanText(practice: Practice, team: Team, drills: DrillIndex, roster: Player[]): string {
-  const starts = blockStarts(practice);
-  const lines = [heading(practice, team)];
-  if (practice.focus.trim()) lines.push(`Focus: ${practice.focus.trim()}`);
-  lines.push(needsFullCourt(practice, drills) ? 'Court: full court' : 'Court: half court is enough', '');
-  practice.blocks.forEach((block, i) => {
-    const start = starts[i];
-    if (start === null || start === undefined) return;
-    const time = `${startLabel(practice, start)} · ${block.minutes} min`;
-    if (block.stations.length === 1) {
-      lines.push(`${time} · ${stationLine(block.stations[0]!, drills)}`);
-    } else {
-      lines.push(`${time} · Stations at the same time:`);
-      for (const s of block.stations) lines.push(`  • ${stationLine(s, drills)}`);
-    }
-  });
-  if (practice.teams.A.length + practice.teams.B.length > 0) {
-    lines.push('', `Team A: ${names(practice.teams.A, roster)}`, `Team B: ${names(practice.teams.B, roster)}`);
-  }
-  const equipment = equipmentList(practice, drills, alwaysBring(team));
-  if (equipment.length > 0) lines.push('', `Bring: ${equipment.map((e) => e.item).join(', ')}`);
-  return lines.join('\n') + '\n';
-}
-
-/**
- * One coach's station card (PR10): only the blocks they run, with times,
- * the group and its players, and the drill's coaching points.
- */
-export function stationCardText(practice: Practice, team: Team, drills: DrillIndex, roster: Player[], coach: string): string {
-  const starts = blockStarts(practice);
-  const lines = [`${coach}: ${heading(practice, team)}`, ''];
-  practice.blocks.forEach((block, i) => {
-    const start = starts[i];
-    if (start === null || start === undefined) return;
-    for (const s of block.stations) {
-      if (s.coach.trim().toLowerCase() !== coach.trim().toLowerCase()) continue;
-      const drill = drills.get(s.drillId);
-      lines.push(`${startLabel(practice, start)} · ${block.minutes} min · ${drillName(drills, s.drillId)}`);
-      if (s.group !== 'all') lines.push(`  ${GROUP_LABEL[s.group]}: ${names(practice.teams[s.group], roster) || 'not split yet'}`);
-      if (drill?.equipment.length) lines.push(`  Needs: ${drill.equipment.join(', ')}`);
-      if (drill?.notes.trim()) lines.push(`  ${drill.notes.trim()}`);
-      lines.push('');
-    }
-  });
-  return lines.join('\n');
 }
 
 /**

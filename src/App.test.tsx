@@ -53,6 +53,40 @@ describe('diagnostics', () => {
     render(<App />);
     expect(await screen.findByText(/Script error\. \(from unknown, not shown/)).toBeInTheDocument();
   });
+
+  it('shows the last timer sound and notification (PR7c)', async () => {
+    await goTo('#/diagnostics');
+    render(<App />);
+    expect(await screen.findByText('Last sound')).toBeInTheDocument();
+    expect(screen.getByText('Watch notifications')).toBeInTheDocument();
+    // The tests are in Settings, where coaches will look.
+    expect(screen.queryByRole('button', { name: 'Test beep' })).not.toBeInTheDocument();
+  });
+});
+
+describe('settings', () => {
+  it('picks the practice timer sound and whether it beeps when locked, and tests it (PR7c)', async () => {
+    const user = userEvent.setup();
+    const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test');
+    await goTo('#/settings');
+    render(<App />);
+    const section = (await screen.findByRole('heading', { name: 'Practice timer' })).closest('section')!;
+    await user.click(within(section).getByRole('radio', { name: 'Whistle' }));
+    await user.click(within(section).getByRole('switch', { name: 'Beep when the phone is locked' }));
+    expect(localStorage.getItem('next5.beepStyle')).toBe('whistle');
+    expect(localStorage.getItem('next5.beepWhenLocked')).toBe('off');
+    // No volume choice: the phone's volume sets it.
+    expect(within(section).queryByRole('radiogroup', { name: 'Volume' })).not.toBeInTheDocument();
+    // No notifications here (not the Home Screen app), so no watch switch, and how to get it.
+    expect(within(section).queryByRole('switch', { name: /Apple Watch/ })).not.toBeInTheDocument();
+    expect(section).toHaveTextContent('open next5 from its Home Screen icon');
+
+    await user.click(within(section).getByRole('button', { name: 'Test beep' }));
+    expect(play).toHaveBeenCalled();
+    await user.click(within(section).getByRole('button', { name: 'Test locked' }));
+    expect(within(section).getByRole('status')).toHaveTextContent(/Lock your phone now/);
+  });
 });
 
 describe('teams', () => {
