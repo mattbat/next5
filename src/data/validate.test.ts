@@ -32,6 +32,13 @@ describe('shape checks for incoming data (C4)', () => {
       locks: [{ segment: 0, playerId: 'a', kind: 'in' }],
       events: [{ kind: 'swap-now', segment: 0, out: 'a', in: 'b' }],
       handoff: { n: 2, role: 'coach', away: true, sentAt: 5 },
+      playCards: {
+        'a|b|c|d|e': {
+          offense: { formation: '1-2-2', positions: { a: { x: 50, y: 66 } } },
+          defense: { formation: 'box-1', positions: { a: { x: 50, y: 62 } } },
+          stack: { side: 'left', positions: { a: { x: 37, y: 5.5 } } },
+        },
+      },
     };
     expect(isValidGame(live)).toBe(true);
   });
@@ -66,6 +73,10 @@ describe('shape checks for incoming data (C4)', () => {
       { ...game, attending: [1, 2] },
       { ...game, format: { periodType: 'halves', segmentsPerPeriod: 0 } },
       { ...game, handoff: { n: 1, role: 'referee', away: false } },
+      { ...game, playCards: { 'a|b': { offense: { formation: '4-out', positions: {} } } } },
+      { ...game, playCards: { 'a|b': { defense: { formation: '1-3-1', positions: {} } } } },
+      { ...game, playCards: { 'a|b': { stack: { side: 'middle', positions: {} } } } },
+      { ...game, playCards: { 'a|b': { offense: { formation: '1-2-2', positions: { a: { x: 150, y: 50 } } } } } },
       [game],
     ];
     for (const value of bad) expect(isValidGame(value)).toBe(false);

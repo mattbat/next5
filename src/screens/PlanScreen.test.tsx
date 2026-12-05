@@ -248,4 +248,19 @@ describe('regenerate (G8)', () => {
     expect(ids(saved.plan[0]!)).toEqual(ids(game.plan[0]!));
     expect(saved.locks).toHaveLength(5);
   });
+
+  it('opens play cards from the plan screen and persists changes', async () => {
+    const user = userEvent.setup();
+    const game = await openPlan();
+    await user.click(screen.getByRole('button', { name: 'Play cards' }));
+    expect(screen.getByRole('dialog', { name: 'Play cards: Offense' })).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: 'Defense' }));
+    await user.click(screen.getByRole('radio', { name: 'Box & 1' }));
+    await waitFor(async () => {
+      const saved = await savedGame(game.id);
+      expect(Object.values(saved.playCards ?? {})[0]?.defense?.formation).toBe('box-1');
+    });
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
 });

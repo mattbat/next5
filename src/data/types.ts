@@ -113,6 +113,37 @@ export interface Game extends Record {
    * Missing: the last thing done was Next, or nothing yet.
    */
   lastChange?: LastChange;
+  /**
+   * Custom play-card layouts keyed by unique 5-player lineup (`lineupKey`).
+   * Missing entries use deterministic defaults.
+   */
+  playCards?: Partial<{ [lineupKey: string]: LineupPlayCards }>;
+}
+
+export type PlayCardKind = 'offense' | 'defense' | 'stack';
+export type OffenseFormation = '1-2-2' | '2-2-1';
+export type DefenseFormation = '2-3' | '3-2' | 'box-1';
+export type StackSide = 'left' | 'right';
+
+/** Normalized court point: x in [0, 100] (left→right), y in [0, 100] (baseline→half-court). */
+export interface CourtPoint {
+  x: number;
+  y: number;
+}
+
+export interface LineupPlayCards {
+  offense?: {
+    formation: OffenseFormation;
+    positions: Partial<{ [playerId: PlayerId]: CourtPoint }>;
+  };
+  defense?: {
+    formation: DefenseFormation;
+    positions: Partial<{ [playerId: PlayerId]: CourtPoint }>;
+  };
+  stack?: {
+    side: StackSide;
+    positions: Partial<{ [playerId: PlayerId]: CourtPoint }>;
+  };
 }
 
 /** The parts of a game a game-day change touches, kept for Undo (D2). */

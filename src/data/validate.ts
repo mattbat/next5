@@ -63,6 +63,21 @@ const isStatus: Check = (value) =>
   exact({ kind: oneOf('arrived'), at: isCount() })(value);
 const isEvent = exact({ kind: isString, segment: isCount() });
 const isHandoff = exact({ n: isNumber, role: oneOf('coach', 'assistant'), away: isBoolean });
+const isCoord: Check = (v) => isNumber(v) && (v as number) >= 0 && (v as number) <= 100;
+const isCourtPoint = exact({ x: isCoord, y: isCoord });
+const isPositionsMap: Check = (v) => isObject(v) && Object.keys(v).length <= 10 && recordOf(isCourtPoint)(v);
+const isLineupPlayCards: Check = (value) => {
+  if (!isObject(value)) return false;
+  const { offense, defense, stack } = value;
+  const okOffense =
+    offense === undefined || exact({ formation: oneOf('1-2-2', '2-2-1'), positions: isPositionsMap })(offense);
+  const okDefense =
+    defense === undefined || exact({ formation: oneOf('2-3', '3-2', 'box-1'), positions: isPositionsMap })(defense);
+  const okStack = stack === undefined || exact({ side: oneOf('left', 'right'), positions: isPositionsMap })(stack);
+  return okOffense && okDefense && okStack;
+};
+const isPlayCardsMap: Check = (value) =>
+  isObject(value) && Object.keys(value).length <= MAX_SEGMENTS && recordOf(isLineupPlayCards)(value);
 const isLastChange = exact({
   label: isString,
   before: exact({
@@ -114,6 +129,7 @@ const gameFields = shape({
   locks: listOf(isLock),
   handoff: isHandoff,
   lastChange: isLastChange,
+  playCards: isPlayCardsMap,
 });
 
 // Practice planning (PR11). Generous limits again: a practice has a few

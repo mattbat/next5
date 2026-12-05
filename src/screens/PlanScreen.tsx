@@ -1,9 +1,11 @@
 import { useState } from 'react';
+import { PlayCardsModal } from '../components/PlayCardsModal';
 import { Empty, Info, Jersey, PositionChip, PositionChips, Section, Segmented, TopBar } from '../components/ui';
-import { changedSinceSent, getGame, saveGame, sharedAway, updateGame } from '../data/repo';
+import { changedSinceSent, getGame, saveGame, sharedAway, updateGame, updateGamePlayCards } from '../data/repo';
 import { shareText } from '../data/share';
 import type { Game, Player, Team } from '../data/types';
 import { benchFor } from '../domain/changes';
+import { lineupKey } from '../domain/playCards';
 import { planText } from '../domain/planText';
 import { describeError, describeWarning, planGame, segmentLabel, sortLineup, startGame } from '../domain/game';
 import {
@@ -65,6 +67,7 @@ interface Notice {
 type Sheet =
   | { kind: 'player'; playerId: string }
   | { kind: 'share' }
+  | { kind: 'play-cards' }
   /** Pick the other half of a swap for `playerId`, who is on the court or the bench. */
   | { kind: 'swap'; playerId: string; onCourt: boolean };
 
@@ -227,7 +230,7 @@ function Plan({ game, team, roster, byId }: { game: Game; team: Team; roster: Pl
   const onCourtIds = new Set(lineup.map((s) => s.playerId));
   const bench = players.filter((p) => !onCourtIds.has(p.id));
   const hasLocks = (s: number) => game.locks.some((l) => l.segment === s && game.attending.includes(l.playerId));
-  const sheetPlayer = sheet && sheet.kind !== 'share' ? byId.get(sheet.playerId) : undefined;
+  const sheetPlayer = sheet && sheet.kind !== 'share' && sheet.kind !== 'play-cards' ? byId.get(sheet.playerId) : undefined;
   // Segments grouped by period for the jump strip: Q1 [1 2], Q2 [1 2]…
   const periods: { label: string; segments: number[] }[] = [];
   game.plan.forEach((_, i) => {
@@ -382,7 +385,12 @@ function Plan({ game, team, roster, byId }: { game: Game; team: Team; roster: Pl
             </div>
           )}
 
-          <h3 className="sheet-sub">{isLive && at === game.current ? 'On court now' : 'On court'}</h3>
+          <div className="court-head">
+            <h3 className="sheet-sub">{isLive && at === game.current ? 'On court now' : 'On court'}</h3>
+            <button type="button" className="play-open-btn" onClick={() => setSheet({ kind: 'play-cards' })}>
+              Play cards
+            </button>
+          </div>
           <ul className="lineup" aria-label="On court">
             {lineup.map((slot) => (
               <li key={slot.playerId}>
@@ -564,6 +572,18 @@ function Plan({ game, team, roster, byId }: { game: Game; team: Team; roster: Pl
             setSentMessage(message);
             close();
           }}
+          onClose={close}
+        />
+      )}
+      {sheet?.kind === 'play-cards' && label && lineup.length > 0 && (
+        <PlayCardsModal
+          lineup={lineup}
+          byId={byId}
+          positions={team.positions}
+          segmentTitle={label.text}
+          saved={game.playCards?.[lineupKey(lineup)]}
+          readOnly={shared}
+          onSave={(updater) => void updateGamePlayCards(game.id, lineupKey(lineup), updater)}
           onClose={close}
         />
       )}
