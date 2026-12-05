@@ -4,6 +4,12 @@ What changed in each release of next5, in plain words for coaches. Newest first.
 
 Changes that are merged but not released yet wait as notes in [`changes/`](changes/README.md). See "Releases" in the README for how a release is made.
 
+## 0.8.0 (2026-12-05)
+
+### New
+
+- Play cards for every lineup: tap Play cards on the Plan or Game Day screen to swipe through Offense (1-2-2 / 2-2-1), Defense (2-3 Zone, 3-2 Zone, Box & 1), and Inbounding Stack (with Left/Right lane, toggleable cut arrows, and Play all / Step 1→4 animation), drag players freely, and tap Reset to snap back to standard spacing.
+
 ## 0.7.1 (2026-12-01)
 
 ### Improved
