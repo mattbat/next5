@@ -1,20 +1,24 @@
-import { useEffect, useRef, useState, type TouchEvent } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type TouchEvent } from 'react';
 import type {
   CourtPoint,
   DefenseFormation,
   LineupPlayCards,
   OffenseFormation,
+  PlayCardKind,
   Player,
   Position,
   StackSide,
 } from '../data/types';
 import {
   CARD_ORDER,
+  DEFAULT_DEFENSE_FORMATION,
   animatedStackPositions,
   computeStackPlan,
   defaultDefensePositions,
+  defaultOffenseFormation,
   defaultOffensePositions,
   defaultStackPositions,
+  isSidelineStack,
   mirrorPositions,
   resolvePlayCards,
 } from '../domain/playCards';
@@ -41,6 +45,8 @@ const DEFENSE_OPTIONS: { value: DefenseFormation; label: string }[] = [
 const STACK_SIDES: { value: StackSide; label: string }[] = [
   { value: 'left', label: 'Left lane' },
   { value: 'right', label: 'Right lane' },
+  { value: 'left-sideline', label: 'Left side' },
+  { value: 'right-sideline', label: 'Right side' },
 ];
 
 export type AnimStage = 0 | 1 | 2 | 3 | 4 | 'all';
@@ -52,6 +58,19 @@ interface PlayCardsModalProps {
   segmentTitle: string;
   saved: LineupPlayCards | undefined;
   readOnly?: boolean;
+  /**
+   * Optional per-card lineup resolver (used in Practice so generic position
+   * circles adapt to each card's active formation, e.g. 2-2-1 vs 1-2-2).
+   */
+  resolveLineup?: (
+    kind: PlayCardKind,
+    offenseFormation: OffenseFormation,
+    defenseFormation: DefenseFormation,
+  ) => { lineup: Lineup; byId: Map<string, Player> };
+  /** Optional extra control rendered in the card toolbar (e.g. Players picker in Practice). */
+  toolbarAction?: ReactNode;
+  /** Pauses modal keyboard/swipe navigation while an overlay sheet is open above it. */
+  suspended?: boolean;
   onSave: (updater: (current: LineupPlayCards | undefined) => LineupPlayCards | undefined) => void;
   onClose: () => void;
 }
@@ -68,6 +87,9 @@ export function PlayCardsModal({
   segmentTitle,
   saved,
   readOnly = false,
+  resolveLineup,
+  toolbarAction,
+  suspended = false,
   onSave,
   onClose,
 }: PlayCardsModalProps) {
@@ -77,8 +99,11 @@ export function PlayCardsModal({
   const touchStart = useRef<{ x: number; y: number } | null>(null);
 
   const kind = CARD_ORDER[cardIndex]!;
-  const resolved = resolvePlayCards(lineup, saved);
-  const stackPlan = computeStackPlan(lineup, resolved.stack.positions, resolved.stack.side);
+  const offenseFormation = saved?.offense?.formation ?? defaultOffenseFormation(lineup);
+  const defenseFormation = saved?.defense?.formation ?? DEFAULT_DEFENSE_FORMATION;
+  const active = resolveLineup ? resolveLineup(kind, offenseFormation, defenseFormation) : { lineup, byId };
+  const resolved = resolvePlayCards(active.lineup, saved);
+  const stackPlan = computeStackPlan(active.lineup, resolved.stack.positions, resolved.stack.side);
 
   const goCard = (next: number) => {
     setAnimStage(0);
@@ -91,6 +116,7 @@ export function PlayCardsModal({
 
   // Keyboard navigation: Left/Right switches cards, Escape closes.
   useEffect(() => {
+    if (suspended) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -106,6 +132,7 @@ export function PlayCardsModal({
   });
 
   const handleTouchStart = (e: TouchEvent<HTMLDivElement>) => {
+    if (suspended) return;
     const target = e.target as HTMLElement | null;
     if (target?.closest('[data-player-token]') || target?.closest('button')) {
       touchStart.current = null;
@@ -116,6 +143,7 @@ export function PlayCardsModal({
   };
 
   const handleTouchEnd = (e: TouchEvent<HTMLDivElement>) => {
+    if (suspended) return;
     const start = touchStart.current;
     touchStart.current = null;
     const t = e.changedTouches[0];
@@ -148,21 +176,26 @@ export function PlayCardsModal({
 
   const setOffenseFormation = (formation: OffenseFormation) => {
     if (readOnly) return;
-    const defaults = defaultOffensePositions(lineup, formation);
+    const nextLineup = resolveLineup ? resolveLineup('offense', formation, defenseFormation).lineup : lineup;
+    const defaults = defaultOffensePositions(nextLineup, formation);
     onSave((cur) => ({ ...cur, offense: { formation, positions: defaults } }));
   };
 
   const setDefenseFormation = (formation: DefenseFormation) => {
     if (readOnly) return;
-    const defaults = defaultDefensePositions(lineup, formation);
+    const nextLineup = resolveLineup ? resolveLineup('defense', offenseFormation, formation).lineup : lineup;
+    const defaults = defaultDefensePositions(nextLineup, formation);
     onSave((cur) => ({ ...cur, defense: { formation, positions: defaults } }));
   };
 
   const setStackSide = (side: StackSide) => {
     if (readOnly || side === resolved.stack.side) return;
     setAnimStage(0);
-    const mirrored = mirrorPositions(resolved.stack.positions);
-    onSave((cur) => ({ ...cur, stack: { side, positions: mirrored } }));
+    const sameOrientation = isSidelineStack(side) === isSidelineStack(resolved.stack.side);
+    const nextPositions = sameOrientation
+      ? mirrorPositions(resolved.stack.positions)
+      : defaultStackPositions(active.lineup, side);
+    onSave((cur) => ({ ...cur, stack: { side, positions: nextPositions } }));
   };
 
   const resetCurrentCard = () => {
@@ -170,13 +203,13 @@ export function PlayCardsModal({
     if (readOnly) return;
     if (kind === 'offense') {
       const formation = resolved.offense.formation;
-      onSave((cur) => ({ ...cur, offense: { formation, positions: defaultOffensePositions(lineup, formation) } }));
+      onSave((cur) => ({ ...cur, offense: { formation, positions: defaultOffensePositions(active.lineup, formation) } }));
     } else if (kind === 'defense') {
       const formation = resolved.defense.formation;
-      onSave((cur) => ({ ...cur, defense: { formation, positions: defaultDefensePositions(lineup, formation) } }));
+      onSave((cur) => ({ ...cur, defense: { formation, positions: defaultDefensePositions(active.lineup, formation) } }));
     } else {
       const side = resolved.stack.side;
-      onSave((cur) => ({ ...cur, stack: { side, positions: defaultStackPositions(lineup, side) } }));
+      onSave((cur) => ({ ...cur, stack: { side, positions: defaultStackPositions(active.lineup, side) } }));
     }
   };
 
@@ -200,12 +233,6 @@ export function PlayCardsModal({
       : kind === 'defense'
         ? resolved.defense.positions
         : animatedStackPositions(resolved.stack.positions, stackPlan, animStage);
-
-  const activeMove =
-    kind === 'stack' && typeof animStage === 'number' && animStage > 0
-      ? stackPlan.moves.find((m) => m.step === animStage)
-      : undefined;
-  const activeMoverName = activeMove ? (byId.get(activeMove.playerId)?.name ?? 'Player') : null;
 
   return (
     <div
@@ -249,38 +276,51 @@ export function PlayCardsModal({
                 ↺ Reset
               </button>
             )}
+            {toolbarAction}
           </div>
         )}
 
         {kind === 'defense' && (
-          <div className="play-cards-bar">
-            <div className="play-pills" role="radiogroup" aria-label="Defense formation">
-              {DEFENSE_OPTIONS.map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  role="radio"
-                  aria-checked={resolved.defense.formation === opt.value}
-                  className={resolved.defense.formation === opt.value ? 'on' : ''}
-                  disabled={readOnly}
-                  onClick={() => setDefenseFormation(opt.value)}
-                >
-                  {opt.label}
+          <>
+            <div className="play-cards-bar">
+              <div className="play-pills" role="radiogroup" aria-label="Defense formation">
+                {DEFENSE_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={resolved.defense.formation === opt.value}
+                    className={resolved.defense.formation === opt.value ? 'on' : ''}
+                    disabled={readOnly}
+                    onClick={() => setDefenseFormation(opt.value)}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+              {!readOnly && !toolbarAction && (
+                <button type="button" className="play-chip" onClick={resetCurrentCard}>
+                  ↺ Reset
                 </button>
-              ))}
+              )}
             </div>
-            {!readOnly && (
-              <button type="button" className="play-chip" onClick={resetCurrentCard}>
-                ↺ Reset
-              </button>
+            {toolbarAction && (
+              <div className="play-cards-bar">
+                {!readOnly && (
+                  <button type="button" className="play-chip" onClick={resetCurrentCard}>
+                    ↺ Reset
+                  </button>
+                )}
+                {toolbarAction}
+              </div>
             )}
-          </div>
+          </>
         )}
 
         {kind === 'stack' && (
           <>
             <div className="play-cards-bar">
-              <div className="play-pills" role="radiogroup" aria-label="Stack side">
+              <div className="play-pills stack-pills" role="radiogroup" aria-label="Stack side">
                 {STACK_SIDES.map((opt) => (
                   <button
                     key={opt.value}
@@ -295,6 +335,8 @@ export function PlayCardsModal({
                   </button>
                 ))}
               </div>
+            </div>
+            <div className="play-cards-bar">
               <button
                 type="button"
                 aria-pressed={showAnnotations}
@@ -308,6 +350,7 @@ export function PlayCardsModal({
                   ↺ Reset
                 </button>
               )}
+              {toolbarAction}
             </div>
             <div className="play-cards-bar stack-anim">
               <button
@@ -333,11 +376,6 @@ export function PlayCardsModal({
                   Stop
                 </button>
               )}
-              {activeMove && activeMoverName && (
-                <span className="stack-caption" aria-live="polite">
-                  {activeMove.step}. {activeMoverName}: {activeMove.label}
-                </span>
-              )}
             </div>
           </>
         )}
@@ -345,8 +383,8 @@ export function PlayCardsModal({
 
       <div className="play-cards-body">
         <HalfCourt
-          lineup={lineup}
-          byId={byId}
+          lineup={active.lineup}
+          byId={active.byId}
           positions={positions}
           coords={displayedCoords}
           allowBaseline={kind === 'stack'}

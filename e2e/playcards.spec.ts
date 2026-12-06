@@ -38,13 +38,22 @@ test.describe('Play cards on iPhone', () => {
     await dialog.getByRole('radio', { name: 'Left lane' }).click();
     await expect(dialog.getByRole('radio', { name: 'Left lane' })).toBeChecked();
 
-    // Step through 1 -> 2 -> Play all -> Reset
+    // Step through 1 -> Play all -> Reset without showing step caption text
     await dialog.getByRole('button', { name: 'Step 1→4' }).click();
-    await expect(dialog.getByText(/1\..*Away from basket/)).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Step 1/4 →' })).toBeVisible();
+    await expect(dialog.getByText(/Away from basket/)).toHaveCount(0);
     await dialog.getByRole('button', { name: '▶ Play all' }).click();
     await expect(dialog.getByRole('button', { name: '↺ Stack' })).toBeVisible();
     await dialog.getByRole('button', { name: '↺ Reset' }).click();
     await expect(dialog.getByRole('button', { name: '▶ Play all' })).toBeVisible();
+
+    // Sideline options work and can switch back to Left lane for persistence check
+    await dialog.getByRole('radio', { name: 'Left side' }).click();
+    await expect(dialog.getByRole('radio', { name: 'Left side' })).toBeChecked();
+    await dialog.getByRole('radio', { name: 'Right side' }).click();
+    await expect(dialog.getByRole('radio', { name: 'Right side' })).toBeChecked();
+    await dialog.getByRole('radio', { name: 'Left lane' }).click();
+    await expect(dialog.getByRole('radio', { name: 'Left lane' })).toBeChecked();
 
     // Return to Plan screen via Done button at end of deck
     await dialog.getByRole('button', { name: 'Done' }).last().click();
@@ -61,5 +70,94 @@ test.describe('Play cards on iPhone', () => {
     await expect(dialog.getByRole('radio', { name: 'Left lane' })).toBeChecked();
     await dialog.getByRole('button', { name: 'Done' }).last().click();
     await expect(dialog).toBeHidden();
+  });
+
+  test('opens shared practice play cards from live drills, adapts generic circles, picks players, and carries across drills', async ({
+    page,
+  }) => {
+    await page.goto('./');
+    await page.getByRole('button', { name: 'Load demo team' }).click();
+    await page.getByRole('radio', { name: 'Practice' }).click();
+    await page.getByRole('link', { name: 'Drill library' }).click();
+    await page.getByRole('button', { name: 'Add starter drills' }).click();
+    await page.getByRole('link', { name: 'Back' }).click();
+
+    await page.getByRole('button', { name: '+ New practice' }).click();
+    for (const drill of ['Closeouts', 'Scrimmage']) {
+      await page.getByRole('button', { name: '+ Add drill' }).click();
+      await page.getByRole('button', { name: `Add ${drill}` }).click();
+    }
+    await page.getByRole('button', { name: 'Balanced' }).click();
+    await expect(page.getByRole('heading', { name: 'Team A (5)' })).toBeVisible();
+    await page.getByRole('button', { name: 'Start practice' }).click();
+
+    // Open Play cards from Drill 1 (Closeouts): starts with generic Guard/Forward/Center in 2-2-1.
+    await page.getByRole('button', { name: 'Play cards for Closeouts' }).click();
+    const dialog = page.getByRole('dialog', { name: /^Play cards:/ });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator('[data-player-token]')).toHaveCount(5);
+    await expect(dialog.getByText('Guard')).toHaveCount(2);
+    await expect(dialog.getByText('Forward')).toHaveCount(2);
+    await expect(dialog.getByText('Center')).toHaveCount(1);
+
+    // Switching Offense to 1-2-2 adapts generic circles to 1G / 2F / 2C.
+    await dialog.getByRole('radio', { name: '1-2-2' }).click();
+    await expect(dialog.getByText('Guard')).toHaveCount(1);
+    await expect(dialog.getByText('Center')).toHaveCount(2);
+
+    // Pick Team A from Players sheet -> 5 real players replace generic labels.
+    await dialog.getByRole('button', { name: 'Players' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Players on play cards' });
+    await expect(sheet).toBeVisible();
+    await sheet.getByRole('button', { name: 'Team A' }).click();
+    await expect(sheet.getByText('5 of 5 chosen.')).toBeVisible();
+    await sheet.getByRole('button', { name: 'Done' }).click();
+    await expect(sheet).toBeHidden();
+    await expect(dialog.getByRole('button', { name: 'Players (5/5)' })).toBeVisible();
+    await expect(dialog.getByText('Guard')).toHaveCount(0);
+
+    // Close Play cards, move to Drill 2 (Scrimmage), open Play cards -> same 5 players & 1-2-2 persist.
+    await dialog.getByRole('button', { name: 'Done' }).first().click();
+    await expect(dialog).toBeHidden();
+    await page.getByRole('button', { name: 'Next' }).click();
+
+    await page.getByRole('button', { name: 'Play cards for Scrimmage' }).click();
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole('radio', { name: '1-2-2' })).toBeChecked();
+    await expect(dialog.getByRole('button', { name: 'Players (5/5)' })).toBeVisible();
+
+    // Clear back to generic positions.
+    await dialog.getByRole('button', { name: 'Players (5/5)' }).click();
+    await sheet.getByRole('button', { name: 'Use positions' }).click();
+    await sheet.getByRole('button', { name: 'Done' }).click();
+    await expect(dialog.getByRole('button', { name: 'Players' })).toBeVisible();
+    await expect(dialog.getByText('Center')).toHaveCount(2);
+
+    // Verify court size stays fixed across Offense, Defense, and all Stack options (including sideline & Step 1->4).
+    const court = dialog.locator('.court-stage');
+    const offenseBox = await court.boundingBox();
+    expect(offenseBox).not.toBeNull();
+    await dialog.getByRole('tab', { name: 'Defense' }).click();
+    const defenseBox = await court.boundingBox();
+    expect(Math.round(defenseBox!.width)).toBe(Math.round(offenseBox!.width));
+    expect(Math.round(defenseBox!.height)).toBe(Math.round(offenseBox!.height));
+
+    await dialog.getByRole('tab', { name: 'Inbounding Stack' }).click();
+    for (const action of [
+      () => Promise.resolve(),
+      () => dialog.getByRole('radio', { name: 'Left side' }).click(),
+      () => dialog.getByRole('radio', { name: 'Right side' }).click(),
+      () => dialog.getByRole('button', { name: 'Arrows: Off' }).click(),
+      () => dialog.getByRole('button', { name: 'Step 1→4' }).click(),
+      () => dialog.getByRole('button', { name: '▶ Play all' }).click(),
+      () => dialog.getByRole('button', { name: 'Stop' }).click(),
+      () => dialog.getByRole('radio', { name: 'Left lane' }).click(),
+    ]) {
+      await action();
+      const box = await court.boundingBox();
+      expect(Math.round(box!.width)).toBe(Math.round(offenseBox!.width));
+      expect(Math.round(box!.height)).toBe(Math.round(offenseBox!.height));
+    }
+    await expect(dialog.getByText(/Away from basket/)).toHaveCount(0);
   });
 });

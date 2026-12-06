@@ -124,7 +124,7 @@ export interface Game extends Record {
 export type PlayCardKind = 'offense' | 'defense' | 'stack';
 export type OffenseFormation = '1-2-2' | '2-2-1';
 export type DefenseFormation = '2-3' | '3-2' | 'box-1';
-export type StackSide = 'left' | 'right';
+export type StackSide = 'left' | 'right' | 'left-sideline' | 'right-sideline';
 
 /** Normalized court point: x in [0, 100] (left→right), y in [0, 100] (baseline→half-court). */
 export interface CourtPoint {
@@ -145,6 +145,15 @@ export interface LineupPlayCards {
     side: StackSide;
     positions: Partial<{ [playerId: PlayerId]: CourtPoint }>;
   };
+}
+
+/**
+ * Practice play cards: optional chosen players (up to 5; empty = generic
+ * Guard/Forward/Center spots) plus customized Offense, Defense and Stack cards.
+ */
+export interface PracticePlayCards {
+  players: PlayerId[];
+  cards?: LineupPlayCards;
 }
 
 /** The parts of a game a game-day change touches, kept for Undo (D2). */
@@ -253,6 +262,8 @@ export interface Practice extends Record {
   improve: string;
   /** The run state before the last timer button, so Undo can put it back (PR7a). */
   lastRun?: PracticeUndo;
+  /** Shared play cards for this practice (Offense, Defense, Inbounding Stack). */
+  playCards?: PracticePlayCards;
 }
 
 /** What a timer button changed, for Undo (PR7a). */

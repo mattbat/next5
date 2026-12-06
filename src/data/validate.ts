@@ -73,11 +73,18 @@ const isLineupPlayCards: Check = (value) => {
     offense === undefined || exact({ formation: oneOf('1-2-2', '2-2-1'), positions: isPositionsMap })(offense);
   const okDefense =
     defense === undefined || exact({ formation: oneOf('2-3', '3-2', 'box-1'), positions: isPositionsMap })(defense);
-  const okStack = stack === undefined || exact({ side: oneOf('left', 'right'), positions: isPositionsMap })(stack);
+  const okStack =
+    stack === undefined ||
+    exact({ side: oneOf('left', 'right', 'left-sideline', 'right-sideline'), positions: isPositionsMap })(stack);
   return okOffense && okDefense && okStack;
 };
 const isPlayCardsMap: Check = (value) =>
   isObject(value) && Object.keys(value).length <= MAX_SEGMENTS && recordOf(isLineupPlayCards)(value);
+const isPracticePlayCards: Check = (value) => {
+  if (!isObject(value)) return false;
+  const { players, cards } = value;
+  return listOf(isString, 5)(players) && (cards === undefined || isLineupPlayCards(cards));
+};
 const isLastChange = exact({
   label: isString,
   before: exact({
@@ -188,6 +195,7 @@ const practiceFields = shape({
       status: oneOf('planned', 'live', 'done'),
     }),
   }),
+  playCards: isPracticePlayCards,
 });
 
 /** A practice's fields are well formed, and a live practice's current block is in its plan. */

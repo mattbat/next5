@@ -2,7 +2,9 @@ import { useId, useRef, useState, type KeyboardEvent, type PointerEvent } from '
 import type { CourtPoint, Player, Position, StackSide } from '../data/types';
 import {
   COURT,
+  SIDELINE_STACK_Y,
   clampPoint,
+  isSidelineStack,
   type StackMove,
   type StackPlan,
 } from '../domain/playCards';
@@ -138,8 +140,14 @@ export function HalfCourt({
     for (const move of stackPlan.moves) stepByPlayer.set(move.playerId, move);
   }
 
+  const isSideline = stackSide !== undefined && isSidelineStack(stackSide);
+
   return (
-    <div ref={stageRef} className="court-stage" data-animating={animStage !== 0 ? 'true' : undefined}>
+    <div
+      ref={stageRef}
+      className={`court-stage ${isSideline ? 'sideline-stack' : ''}`}
+      data-animating={animStage !== 0 ? 'true' : undefined}
+    >
       <svg className="court-svg" viewBox={`0 0 100 ${VIEW_H}`} aria-hidden="true">
         <defs>
           <marker
@@ -257,6 +265,26 @@ export function HalfCourt({
 
         {/* Center circle top arc at half-court line */}
         <path d={`M 38 ${sy(COURT.halfCourtY)} A 12 12 0 0 1 62 ${sy(COURT.halfCourtY)}`} className="court-line" />
+
+        {/* Sideline inbounding spot mark (midway between top of 3-point arc and half-court) */}
+        {stackSide === 'left-sideline' && (
+          <line
+            x1={COURT.leftSidelineX}
+            y1={sy(SIDELINE_STACK_Y)}
+            x2={COURT.leftSidelineX + 2.6}
+            y2={sy(SIDELINE_STACK_Y)}
+            className="court-line hash third-hash"
+          />
+        )}
+        {stackSide === 'right-sideline' && (
+          <line
+            x1={COURT.rightSidelineX - 2.6}
+            y1={sy(SIDELINE_STACK_Y)}
+            x2={COURT.rightSidelineX}
+            y2={sy(SIDELINE_STACK_Y)}
+            className="court-line hash third-hash"
+          />
+        )}
 
         {/* Stack movement annotations (simple directional arrows, no extra badges) */}
         {showAnnotations &&

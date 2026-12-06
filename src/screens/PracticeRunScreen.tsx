@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { LinkedText } from '../components/LinkedText';
+import { PracticePlayCards } from '../components/PracticePlayCards';
 import { Empty, TopBar } from '../components/ui';
 import { editPractice } from '../data/repo';
-import type { Player, Practice } from '../data/types';
+import type { Player, Practice, Team } from '../data/types';
 import {
   addMinute,
   drillName,
@@ -58,7 +59,7 @@ export function PracticeRunScreen({ practiceId, now = () => Date.now() }: { prac
       </main>
     );
   }
-  return <Run practice={practice} roster={data.roster} drillIndex={data.drillIndex} now={now} />;
+  return <Run practice={practice} team={data.team} roster={data.roster} drillIndex={data.drillIndex} now={now} />;
 }
 
 /** Re-renders a few times a second so the clock moves. */
@@ -71,11 +72,24 @@ function useTick(active: boolean) {
   }, [active]);
 }
 
-function Run({ practice, roster, drillIndex, now }: { practice: Practice; roster: Player[]; drillIndex: DrillIndex; now: () => number }) {
+function Run({
+  practice,
+  team,
+  roster,
+  drillIndex,
+  now,
+}: {
+  practice: Practice;
+  team: Team;
+  roster: Player[];
+  drillIndex: DrillIndex;
+  now: () => number;
+}) {
   const running = practice.clock.startedAt !== null;
   useTick(running);
   const wake = useWakeLock(true);
   const [sound, setSound] = useState(soundOn);
+  const [playCardsDrill, setPlayCardsDrill] = useState<string | null>(null);
   const block = practice.blocks[practice.current]!;
   const remaining = remainingMs(practice, now());
   const elapsed = elapsedMs(practice.clock, now());
@@ -235,12 +249,23 @@ function Run({ practice, roster, drillIndex, now }: { practice: Practice; roster
       <ul className="run-stations">
         {block.stations.map((s, i) => {
           const drill = drillIndex.get(s.drillId);
+          const name = drillName(drillIndex, s.drillId);
           // When the groups rotate, this station has the group that started at another (PR4b).
           const from = groupFrom(block, i, rotation.index);
           const players = stationPlayerNames(practice, from, roster);
           return (
             <li key={i} className="run-station">
-              <h2>{drillName(drillIndex, s.drillId)}</h2>
+              <div className="run-station-head">
+                <h2>{name}</h2>
+                <button
+                  type="button"
+                  className="play-open-btn"
+                  aria-label={`Play cards for ${name}`}
+                  onClick={() => setPlayCardsDrill(name)}
+                >
+                  Play cards
+                </button>
+              </div>
               <p className="station-meta">
                 {[s.coach, rotating ? rotatingGroupLabel(from, drillIndex) : groupLabel(from.group), drill?.court === 'full' ? 'Full court' : 'Half court'].filter(Boolean).join(' · ')}
               </p>
@@ -285,6 +310,16 @@ function Run({ practice, roster, drillIndex, now }: { practice: Practice; roster
           {upcoming.length === 0 ? 'Finish practice' : 'Next'}
         </button>
       </footer>
+
+      {playCardsDrill !== null && (
+        <PracticePlayCards
+          practice={practice}
+          team={team}
+          roster={roster}
+          drillTitle={playCardsDrill}
+          onClose={() => setPlayCardsDrill(null)}
+        />
+      )}
     </main>
   );
 }

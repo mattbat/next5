@@ -182,15 +182,19 @@ describe('PlayCardsModal', () => {
     await user.click(screen.getByRole('radio', { name: 'Left lane' }));
     expect(harper.style.left).toBe('37%');
 
-    // Step 1→4 moves one player at a time
+    // Step 1→4 moves one player at a time without rendering step caption text
     const avery = screen.getByRole('button', { name: /Avery/ });
+    const blake = screen.getByRole('button', { name: /Blake/ });
     const startX = avery.style.left;
+    const blakeStartX = blake.style.left;
     await user.click(screen.getByRole('button', { name: 'Step 1→4' }));
     expect(avery.style.left).not.toBe(startX);
-    expect(screen.getByText(/1\. Avery: Away from basket/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Step 1/4 →' })).toBeInTheDocument();
+    expect(screen.queryByText(/Away from basket/)).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /Step 1\/4/ }));
-    expect(screen.getByText(/2\. Blake: Toward basket/)).toBeInTheDocument();
+    expect(blake.style.left).not.toBe(blakeStartX);
+    expect(screen.getByRole('button', { name: 'Step 2/4 →' })).toBeInTheDocument();
 
     // Play all moves everyone, Stop resets back to stack
     await user.click(screen.getByRole('button', { name: '▶ Play all' }));
@@ -204,5 +208,21 @@ describe('PlayCardsModal', () => {
     await user.click(screen.getByRole('button', { name: '↺ Reset' }));
     const leftDefaults = defaultStackPositions(lineup, 'left');
     expect(avery.style.left).toBe(`${leftDefaults.g1!.x}%`);
+
+    // Switch to Left side and Right side sideline stacks
+    await user.click(screen.getByRole('radio', { name: 'Left side' }));
+    const leftSideDefaults = defaultStackPositions(lineup, 'left-sideline');
+    expect(harper.style.left).toBe(`${leftSideDefaults.c1!.x}%`);
+    expect(harper.style.top).toBe(`${leftSideDefaults.c1!.y}%`);
+
+    // Step 1 on sideline moves Avery vertically away from basket (+y)
+    const sideStartY = avery.style.top;
+    await user.click(screen.getByRole('button', { name: 'Step 1→4' }));
+    expect(parseFloat(avery.style.top)).toBeGreaterThan(parseFloat(sideStartY));
+
+    // Mirror to Right side
+    await user.click(screen.getByRole('radio', { name: 'Right side' }));
+    const rightSideDefaults = defaultStackPositions(lineup, 'right-sideline');
+    expect(harper.style.left).toBe(`${rightSideDefaults.c1!.x}%`);
   });
 });

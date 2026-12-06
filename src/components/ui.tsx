@@ -164,12 +164,22 @@ export function Empty({ children }: { children: ReactNode }) {
 }
 
 /** A bottom sheet (iOS style) for editing without leaving the screen. */
-export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Sheet({
+  title,
+  onClose,
+  className,
+  children,
+}: {
+  title: string;
+  onClose: () => void;
+  className?: string;
+  children: ReactNode;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   // Swiping on the sheet scrolls the sheet, never the page behind it.
   useEffect(() => (ref.current ? containScroll(ref.current) : undefined), []);
   return (
-    <div className="sheet-backdrop" onClick={onClose}>
+    <div className={className ? `sheet-backdrop ${className}` : 'sheet-backdrop'} onClick={onClose}>
       <div ref={ref} className="sheet" role="dialog" aria-label={title} onClick={(e) => e.stopPropagation()}>
         <div className="sheet-head">
           <h2>{title}</h2>

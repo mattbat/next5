@@ -1,10 +1,14 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import type { DefenseFormation, OffenseFormation, StackSide } from '../data/types';
+import type { DefenseFormation, OffenseFormation, PlayCardKind, Player, StackSide } from '../data/types';
+import { DEFAULT_POSITIONS } from '../data/defaults';
 import type { Lineup } from '../engine';
 import {
   COURT,
   COURT_BOUNDS,
+  SIDELINE_INBOUNDER_X,
+  SIDELINE_STACK_X,
+  SIDELINE_STACK_Y,
   STACK_LINE_Y,
   THIRD_HASH_Y,
   animatedStackPositions,
@@ -14,8 +18,13 @@ import {
   defaultOffenseFormation,
   defaultOffensePositions,
   defaultStackPositions,
+  formationRoles,
+  isGenericPlayerId,
+  isSidelineStack,
   lineupKey,
   mirrorPositions,
+  practiceBaseLineup,
+  practiceCardLineup,
   resolvePlayCards,
   stackLaneX,
 } from './playCards';
@@ -136,6 +145,47 @@ describe('inbounding stack defaults, mirroring, annotations and animation', () =
     const mirrored = mirrorPositions(right);
     const left = defaultStackPositions(lineup2G2F1C, 'left');
     expect(mirrored).toEqual(left);
+
+    const leftSide = defaultStackPositions(lineup2G2F1C, 'left-sideline');
+    const rightSide = defaultStackPositions(lineup2G2F1C, 'right-sideline');
+    expect(mirrorPositions(leftSide)).toEqual(rightSide);
+  });
+
+  it('places sideline stack midway between 3-point arc and half-court with 4 oriented cuts', () => {
+    expect(isSidelineStack('left-sideline')).toBe(true);
+    expect(isSidelineStack('right-sideline')).toBe(true);
+    expect(isSidelineStack('left')).toBe(false);
+
+    for (const side of ['left-sideline', 'right-sideline'] as StackSide[]) {
+      const pos = defaultStackPositions(lineup2G2F1C, side);
+      const expectedInboundX = side === 'left-sideline' ? SIDELINE_INBOUNDER_X : 100 - SIDELINE_INBOUNDER_X;
+      expect(pos.c1).toEqual({ x: expectedInboundX, y: SIDELINE_STACK_Y });
+      const stackXs = ['g1', 'g2', 'f1', 'f2'].map((id) => pos[id]!.x);
+      expect(stackXs).toEqual(
+        SIDELINE_STACK_X.map((x) => (side === 'left-sideline' ? x : 100 - x)),
+      );
+      for (const id of ['g1', 'g2', 'f1', 'f2']) {
+        expect(pos[id]!.y).toBe(SIDELINE_STACK_Y);
+      }
+
+      const plan = computeStackPlan(lineup2G2F1C, pos, side);
+      expect(plan.inbounderId).toBe('c1');
+      expect(plan.moves).toHaveLength(4);
+      const [m1, m2, m3, m4] = plan.moves;
+      // 1st player: parallel to sideline AWAY from basket (+y toward half-court)
+      expect(m1!.to.x).toBe(m1!.from.x);
+      expect(m1!.to.y).toBeGreaterThan(m1!.from.y);
+      // 2nd player: parallel to sideline TOWARD basket (-y toward hoop)
+      expect(m2!.to.x).toBe(m2!.from.x);
+      expect(m2!.to.y).toBeLessThan(m2!.from.y);
+      // 3rd player: forward TOWARD inbounder with curved control point
+      expect(m3!.control).toBeDefined();
+      if (side === 'left-sideline') expect(m3!.to.x).toBeLessThan(m3!.from.x);
+      else expect(m3!.to.x).toBeGreaterThan(m3!.from.x);
+      // 4th player: pops back AWAY from inbounder
+      if (side === 'left-sideline') expect(m4!.to.x).toBeGreaterThan(m4!.from.x);
+      else expect(m4!.to.x).toBeLessThan(m4!.from.x);
+    }
   });
 
   it('computes the 4 stack movements accurately for both right and left lane', () => {
@@ -225,7 +275,7 @@ describe('play cards properties', () => {
         lineupArb,
         fc.constantFrom<OffenseFormation>('1-2-2', '2-2-1'),
         fc.constantFrom<DefenseFormation>('2-3', '3-2', 'box-1'),
-        fc.constantFrom<StackSide>('left', 'right'),
+        fc.constantFrom<StackSide>('left', 'right', 'left-sideline', 'right-sideline'),
         (lineup, offForm, defForm, side) => {
           const checkMap = (map: Record<string, { x: number; y: number }>, minY: number) => {
             const keys = Object.keys(map);
@@ -255,6 +305,140 @@ describe('play cards properties', () => {
             expect(move.to.y).toBeGreaterThanOrEqual(COURT_BOUNDS.minYInbounds);
             expect(move.to.y).toBeLessThanOrEqual(COURT_BOUNDS.maxY);
           }
+        },
+      ),
+    );
+  });
+});
+
+describe('practice play cards (generic positions and player selection)', () => {
+  const makePlayer = (id: string, name: string, number: string, skills: Player['skills']): Player => ({
+    id,
+    teamId: 't1',
+    name,
+    number,
+    skills,
+    active: true,
+    createdAt: 1,
+    updatedAt: 1,
+  });
+
+  const roster: Player[] = [
+    makePlayer('g1', 'Avery', '3', { G: 3 }),
+    makePlayer('g2', 'Blake', '5', { G: 2 }),
+    makePlayer('g3', 'Jordan', '23', { G: 3 }),
+    makePlayer('f1', 'Casey', '10', { F: 2, C: 3 }),
+    makePlayer('f2', 'Devon', '12', { F: 3 }),
+    makePlayer('c1', 'Harper', '22', { C: 3 }),
+    makePlayer('c2', 'Logan', '33', { C: 2 }),
+  ];
+  const byId = new Map(roster.map((p) => [p.id, p]));
+  const req = { G: 2, F: 2, C: 1 };
+
+  it('adapts generic position circles to the active formation when no players are chosen', () => {
+    expect(formationRoles('offense', '2-2-1', '2-3')).toEqual(['G', 'G', 'F', 'F', 'C']);
+    expect(formationRoles('offense', '1-2-2', '2-3')).toEqual(['G', 'F', 'F', 'C', 'C']);
+    expect(formationRoles('defense', '2-2-1', '2-3')).toEqual(['G', 'G', 'F', 'F', 'C']);
+    expect(formationRoles('defense', '2-2-1', '3-2')).toEqual(['G', 'F', 'F', 'C', 'C']);
+    expect(formationRoles('defense', '2-2-1', 'box-1')).toEqual(['G', 'F', 'F', 'C', 'C']);
+    expect(formationRoles('stack', '1-2-2', 'box-1')).toEqual(['G', 'G', 'F', 'F', 'C']);
+
+    const off221 = practiceCardLineup([], byId, DEFAULT_POSITIONS, req, 'offense', '2-2-1', '2-3');
+    expect(off221.lineup.map((s) => s.positionId)).toEqual(['G', 'G', 'F', 'F', 'C']);
+    expect(off221.lineup.every((s) => isGenericPlayerId(s.playerId))).toBe(true);
+    expect(off221.lineup.map((s) => off221.byId.get(s.playerId)?.name)).toEqual([
+      'Guard',
+      'Guard',
+      'Forward',
+      'Forward',
+      'Center',
+    ]);
+    expect(off221.lineup.every((s) => off221.byId.get(s.playerId)?.number === '')).toBe(true);
+
+    const off122 = practiceCardLineup([], byId, DEFAULT_POSITIONS, req, 'offense', '1-2-2', '2-3');
+    expect(off122.lineup.map((s) => s.positionId)).toEqual(['G', 'F', 'F', 'C', 'C']);
+    expect(off122.lineup.map((s) => off122.byId.get(s.playerId)?.name)).toEqual([
+      'Guard',
+      'Forward',
+      'Forward',
+      'Center',
+      'Center',
+    ]);
+
+    const defBox = practiceCardLineup([], byId, DEFAULT_POSITIONS, req, 'defense', '2-2-1', 'box-1');
+    expect(defBox.lineup.map((s) => s.positionId)).toEqual(['G', 'F', 'F', 'C', 'C']);
+  });
+
+  it('places partial player selections in matching roles and fills open spots generically', () => {
+    const view = practiceCardLineup(['g1', 'c1'], byId, DEFAULT_POSITIONS, req, 'offense', '1-2-2', '2-3');
+    expect(view.lineup).toHaveLength(5);
+    expect(view.lineup.find((s) => s.playerId === 'g1')?.positionId).toBe('G');
+    expect(view.lineup.find((s) => s.playerId === 'c1')?.positionId).toBe('C');
+    const generics = view.lineup.filter((s) => isGenericPlayerId(s.playerId));
+    expect(generics.map((s) => s.positionId)).toEqual(['F', 'F', 'C']);
+
+    // Two centers on 2-2-1: second center takes a Forward slot rather than a Guard slot.
+    const twoCenters = practiceCardLineup(['c1', 'c2'], byId, DEFAULT_POSITIONS, req, 'offense', '2-2-1', '2-3');
+    const remainingRoles = twoCenters.lineup.filter((s) => isGenericPlayerId(s.playerId)).map((s) => s.positionId);
+    expect(remainingRoles).toEqual(['G', 'G', 'F']);
+  });
+
+  it('assigns all 5 chosen players via team requirements and falls back cleanly when uncovered', () => {
+    // 5 players covering { G: 2, F: 2, C: 1 } (Casey covers F while Harper covers C).
+    const full = practiceCardLineup(
+      ['g1', 'g2', 'f1', 'f2', 'c1'],
+      byId,
+      DEFAULT_POSITIONS,
+      req,
+      'offense',
+      '2-2-1',
+      '2-3',
+    );
+    expect(full.lineup.every((s) => !isGenericPlayerId(s.playerId))).toBe(true);
+    expect(full.lineup.find((s) => s.playerId === 'f1')?.positionId).toBe('F');
+    expect(full.lineup.find((s) => s.playerId === 'c1')?.positionId).toBe('C');
+
+    // 5 players with no Center still succeed using each player's best skill position.
+    const noCenter = practiceCardLineup(
+      ['g1', 'g2', 'g3', 'f2', 'g1'],
+      byId,
+      DEFAULT_POSITIONS,
+      req,
+      'offense',
+      '2-2-1',
+      '2-3',
+    );
+    // Duplicate g1 is ignored, leaving 4 real players + 1 generic Center.
+    expect(noCenter.lineup.filter((s) => !isGenericPlayerId(s.playerId))).toHaveLength(4);
+    expect(noCenter.lineup.filter((s) => isGenericPlayerId(s.playerId)).map((s) => s.positionId)).toEqual(['C']);
+
+    // 2 centers infer 1-2-2 default offense formation.
+    const base = practiceBaseLineup(['g1', 'f2', 'f1', 'c1', 'c2'], byId, { G: 1, F: 1, C: 2 });
+    expect(defaultOffenseFormation(base)).toBe('1-2-2');
+  });
+
+  it('always builds 5 distinct tokens with valid court positions for any selection size 0..5', () => {
+    fc.assert(
+      fc.property(
+        fc.subarray(roster.map((p) => p.id), { minLength: 0, maxLength: 5 }),
+        fc.constantFrom<PlayCardKind>('offense', 'defense', 'stack'),
+        fc.constantFrom<OffenseFormation>('1-2-2', '2-2-1'),
+        fc.constantFrom<DefenseFormation>('2-3', '3-2', 'box-1'),
+        (selected, card, offForm, defForm) => {
+          const view = practiceCardLineup(selected, byId, DEFAULT_POSITIONS, req, card, offForm, defForm);
+          expect(view.lineup).toHaveLength(5);
+          const ids = new Set(view.lineup.map((s) => s.playerId));
+          expect(ids.size).toBe(5);
+          for (const slot of view.lineup) {
+            expect(view.byId.has(slot.playerId)).toBe(true);
+          }
+          const resolved = resolvePlayCards(view.lineup, {
+            offense: { formation: offForm, positions: {} },
+            defense: { formation: defForm, positions: {} },
+          });
+          expect(Object.keys(resolved.offense.positions)).toHaveLength(5);
+          expect(Object.keys(resolved.defense.positions)).toHaveLength(5);
+          expect(Object.keys(resolved.stack.positions)).toHaveLength(5);
         },
       ),
     );
