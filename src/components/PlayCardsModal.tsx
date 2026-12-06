@@ -22,6 +22,7 @@ import {
   mirrorPositions,
   resolvePlayCards,
 } from '../domain/playCards';
+import { BALL_PRESETS, DEFAULT_BALL_POINT, computeZoneDefense } from '../domain/zoneDefense';
 import type { Lineup, PlayerId } from '../engine';
 import { HalfCourt } from './HalfCourt';
 
@@ -95,6 +96,8 @@ export function PlayCardsModal({
 }: PlayCardsModalProps) {
   const [cardIndex, setCardIndex] = useState(0);
   const [showAnnotations, setShowAnnotations] = useState(false);
+  const [showZones, setShowZones] = useState(false);
+  const [ballPoint, setBallPoint] = useState<CourtPoint>(DEFAULT_BALL_POINT);
   const [animStage, setAnimStage] = useState<AnimStage>(0);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
 
@@ -104,9 +107,14 @@ export function PlayCardsModal({
   const active = resolveLineup ? resolveLineup(kind, offenseFormation, defenseFormation) : { lineup, byId };
   const resolved = resolvePlayCards(active.lineup, saved);
   const stackPlan = computeStackPlan(active.lineup, resolved.stack.positions, resolved.stack.side);
+  const zoneState =
+    kind === 'defense' && showZones
+      ? computeZoneDefense(active.lineup, resolved.defense.positions, resolved.defense.formation, ballPoint)
+      : undefined;
 
   const goCard = (next: number) => {
     setAnimStage(0);
+    setBallPoint(DEFAULT_BALL_POINT);
     if (next >= CARD_ORDER.length) {
       onClose();
       return;
@@ -118,12 +126,14 @@ export function PlayCardsModal({
   useEffect(() => {
     if (suspended) return;
     const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const onToken = target?.closest('[data-player-token]') || target?.closest('[data-ball-token]');
       if (e.key === 'Escape') {
         e.preventDefault();
         onClose();
-      } else if (e.key === 'ArrowRight' && !(e.target as HTMLElement | null)?.closest('[data-player-token]')) {
+      } else if (e.key === 'ArrowRight' && !onToken) {
         goCard(cardIndex + 1);
-      } else if (e.key === 'ArrowLeft' && !(e.target as HTMLElement | null)?.closest('[data-player-token]')) {
+      } else if (e.key === 'ArrowLeft' && !onToken) {
         if (cardIndex > 0) goCard(cardIndex - 1);
       }
     };
@@ -134,7 +144,7 @@ export function PlayCardsModal({
   const handleTouchStart = (e: TouchEvent<HTMLDivElement>) => {
     if (suspended) return;
     const target = e.target as HTMLElement | null;
-    if (target?.closest('[data-player-token]') || target?.closest('button')) {
+    if (target?.closest('[data-player-token]') || target?.closest('[data-ball-token]') || target?.closest('button')) {
       touchStart.current = null;
       return;
     }
@@ -183,6 +193,7 @@ export function PlayCardsModal({
 
   const setDefenseFormation = (formation: DefenseFormation) => {
     if (readOnly) return;
+    setBallPoint(DEFAULT_BALL_POINT);
     const nextLineup = resolveLineup ? resolveLineup('defense', offenseFormation, formation).lineup : lineup;
     const defaults = defaultDefensePositions(nextLineup, formation);
     onSave((cur) => ({ ...cur, defense: { formation, positions: defaults } }));
@@ -200,6 +211,7 @@ export function PlayCardsModal({
 
   const resetCurrentCard = () => {
     setAnimStage(0);
+    if (kind === 'defense') setBallPoint(DEFAULT_BALL_POINT);
     if (readOnly) return;
     if (kind === 'offense') {
       const formation = resolved.offense.formation;
@@ -231,7 +243,7 @@ export function PlayCardsModal({
     kind === 'offense'
       ? resolved.offense.positions
       : kind === 'defense'
-        ? resolved.defense.positions
+        ? (zoneState ? zoneState.shiftedPositions : resolved.defense.positions)
         : animatedStackPositions(resolved.stack.positions, stackPlan, animStage);
 
   return (
@@ -298,20 +310,46 @@ export function PlayCardsModal({
                   </button>
                 ))}
               </div>
-              {!readOnly && !toolbarAction && (
+            </div>
+            <div className="play-cards-bar">
+              <button
+                type="button"
+                aria-pressed={showZones}
+                className={`play-chip ${showZones ? 'on' : ''}`}
+                onClick={() => {
+                  setShowZones((v) => {
+                    if (v) setBallPoint(DEFAULT_BALL_POINT);
+                    return !v;
+                  });
+                }}
+              >
+                {showZones ? 'Zones: On' : 'Zones: Off'}
+              </button>
+              {!readOnly && (
                 <button type="button" className="play-chip" onClick={resetCurrentCard}>
                   ↺ Reset
                 </button>
               )}
+              {toolbarAction}
             </div>
-            {toolbarAction && (
-              <div className="play-cards-bar">
-                {!readOnly && (
-                  <button type="button" className="play-chip" onClick={resetCurrentCard}>
-                    ↺ Reset
-                  </button>
-                )}
-                {toolbarAction}
+            {showZones && zoneState && (
+              <div className="play-cards-bar zone-ball-bar">
+                <span className="ball-bar-label" aria-hidden="true">
+                  🏀
+                </span>
+                <div className="play-pills ball-pills" role="group" aria-label="Ball position">
+                  {BALL_PRESETS.map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      aria-pressed={zoneState.preset === preset.id}
+                      className={zoneState.preset === preset.id ? 'on' : ''}
+                      onClick={() => setBallPoint(preset.point)}
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
           </>
@@ -393,8 +431,13 @@ export function PlayCardsModal({
           stackPlan={kind === 'stack' ? stackPlan : undefined}
           showAnnotations={kind === 'stack' && showAnnotations}
           animStage={kind === 'stack' ? animStage : 0}
-          onDragStart={() => {
+          zoneDefense={zoneState}
+          onMoveBall={zoneState ? setBallPoint : undefined}
+          onDragStart={(playerId) => {
             if (animStage !== 0) setAnimStage(0);
+            if (kind === 'defense' && zoneState?.playerRoles[playerId]?.shifted) {
+              setBallPoint(DEFAULT_BALL_POINT);
+            }
           }}
           onMove={movePlayer}
         />

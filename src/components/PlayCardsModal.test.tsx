@@ -225,4 +225,89 @@ describe('PlayCardsModal', () => {
     const rightSideDefaults = defaultStackPositions(lineup, 'right-sideline');
     expect(harper.style.left).toBe(`${rightSideDefaults.c1!.x}%`);
   });
+
+  it('toggles Defense zone overlays, shifts players and zones with ball presets and drag, and keeps Box & 1 spy stationary', async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+
+    await user.click(screen.getByRole('tab', { name: 'Defense' }));
+    expect(screen.getByRole('heading', { name: 'Defense' })).toBeInTheDocument();
+
+    // Zones default to Off with no shaded zones or basketball rendered.
+    const zonesBtn = screen.getByRole('button', { name: 'Zones: Off' });
+    expect(zonesBtn).toHaveAttribute('aria-pressed', 'false');
+    expect(document.querySelectorAll('[data-testid^="zone-area-"]')).toHaveLength(0);
+    expect(document.querySelector('[data-ball-token]')).not.toBeInTheDocument();
+
+    // Toggle Zones: On for 2-3 Zone → 5 shaded zones, draggable ball, and 5 ball preset buttons.
+    await user.click(zonesBtn);
+    expect(screen.getByRole('button', { name: 'Zones: On' })).toHaveAttribute('aria-pressed', 'true');
+    expect(document.querySelectorAll('[data-testid^="zone-area-"]')).toHaveLength(5);
+    const ball = screen.getByRole('button', { name: /Basketball/ });
+    expect(screen.getByRole('button', { name: 'Top' })).toHaveAttribute('aria-pressed', 'true');
+
+    // Record base positions of Center (Harper) and Low-Left forward (Casey) in 2-3.
+    const harper = screen.getByRole('button', { name: /Harper/ });
+    const casey = screen.getByRole('button', { name: /Casey/ });
+    const harperBaseLeft = harper.style.left;
+    const caseyBaseLeft = casey.style.left;
+
+    // Tap L Corner → players shift left AND zone shifts subtly, without altering saved positions.
+    await user.click(screen.getByRole('button', { name: 'L Corner' }));
+    expect(screen.getByRole('button', { name: 'L Corner' })).toHaveAttribute('aria-pressed', 'true');
+    expect(parseFloat(harper.style.left)).toBeLessThan(parseFloat(harperBaseLeft));
+    expect(parseFloat(casey.style.left)).toBeLessThan(parseFloat(caseyBaseLeft));
+    const lowLeftZone = screen.getByTestId('zone-area-low-left');
+    expect(lowLeftZone.getAttribute('data-zone-shift')).not.toBe('0,0');
+
+    // Drag the basketball freely with pointer events and nudge with keyboard arrows (without switching cards).
+    const stage = document.querySelector('.court-stage') as HTMLElement;
+    vi.spyOn(stage, 'getBoundingClientRect').mockReturnValue({
+      left: 0,
+      top: 0,
+      width: 400,
+      height: 400,
+      right: 400,
+      bottom: 400,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    });
+    fireEvent.pointerDown(ball, { pointerId: 2, pointerType: 'touch', clientX: 24, clientY: 80 });
+    fireEvent.pointerMove(ball, { pointerId: 2, pointerType: 'touch', clientX: 368, clientY: 200 });
+    fireEvent.pointerUp(ball, { pointerId: 2, pointerType: 'touch', clientX: 368, clientY: 200 });
+    expect(ball.style.left).toBe('92%');
+    expect(parseFloat(harper.style.left)).toBeGreaterThan(parseFloat(harperBaseLeft));
+
+    fireEvent.keyDown(ball, { key: 'ArrowLeft', shiftKey: true });
+    expect(screen.getByRole('heading', { name: 'Defense' })).toBeInTheDocument();
+    expect(ball.style.left).toBe('86%');
+
+    // Toggling Zones: Off restores the exact saved positions (ball shifts are ephemeral).
+    await user.click(screen.getByRole('button', { name: 'Zones: On' }));
+    expect(document.querySelectorAll('[data-testid^="zone-area-"]')).toHaveLength(0);
+    expect(harper.style.left).toBe(harperBaseLeft);
+    expect(casey.style.left).toBe(caseyBaseLeft);
+
+    // Switch to Box & 1 and turn Zones back On → 4 box zones + 1 unshaded spy that stays put on ball shift.
+    await user.click(screen.getByRole('radio', { name: 'Box & 1' }));
+    await user.click(screen.getByRole('button', { name: 'Zones: Off' }));
+    expect(document.querySelectorAll('[data-testid^="zone-area-"]')).toHaveLength(4);
+    const spy = screen.getByRole('button', { name: /Spy/ });
+    expect(spy).toHaveClass('is-spy');
+    expect(spy.textContent).toContain('SPY');
+    const spyBaseLeft = spy.style.left;
+    const spyBaseTop = spy.style.top;
+    const boxPlayer = screen.getByRole('button', { name: /Casey/ });
+    const boxBaseLeft = boxPlayer.style.left;
+
+    await user.click(screen.getByRole('button', { name: 'R Corner' }));
+    expect(spy.style.left).toBe(spyBaseLeft);
+    expect(spy.style.top).toBe(spyBaseTop);
+    expect(parseFloat(boxPlayer.style.left)).toBeGreaterThan(parseFloat(boxBaseLeft));
+
+    // Reset snaps the ball back to Top as well.
+    await user.click(screen.getByRole('button', { name: '↺ Reset' }));
+    expect(screen.getByRole('button', { name: 'Top' })).toHaveAttribute('aria-pressed', 'true');
+  });
 });
