@@ -62,8 +62,21 @@ describe('gameStats (S3)', () => {
     expect(stats.get('p6')).toMatchObject({ planned: 1, played: 3, sat: 1 });
   });
 
-  it('credits both players in a mid-segment swap', () => {
+  it('still counts all recorded entries for older games that saved mid-segment subs', () => {
     expect(stats.get('p2')).toMatchObject({ played: 4, sat: 0 });
+  });
+
+  it('does not count a segment as sat when an on-court player left injured from that segment', () => {
+    const afterInjury = game({
+      played: [five([1, 2, 3, 4, 5]), five([1, 3, 4, 5, 6])],
+      statuses: { p2: { kind: 'out', from: 1 } },
+    });
+    expect(gameStats(afterInjury).find((s) => s.playerId === 'p2')).toMatchObject({ played: 1, sat: 0 });
+    expect(seasonStats([afterInjury], players).find((s) => s.playerId === 'p2')).toMatchObject({
+      played: 1,
+      available: 1,
+      percent: 100,
+    });
   });
 
   it('counts the positions played', () => {

@@ -12,7 +12,7 @@ export interface PlayerGameStats {
   playerId: PlayerId;
   /** Segments in the plan as it stood at the start of the game. */
   planned: number;
-  /** Segments on the court, including part of a segment (D4). */
+  /** Segments credited to the player (whoever finishes each segment on the court, D4). */
   played: number;
   /** Segments the player could have played but sat. */
   sat: number;

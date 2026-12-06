@@ -57,6 +57,7 @@ const actionArb = fc.record({
     'swapNow',
     'swapNext',
     'injure',
+    'injureOnCourt',
     'rest',
     'available',
     'arrive',
@@ -109,6 +110,13 @@ function change(game: Game, action: Action, team: Team, roster: Player[]): Game 
     }
     case 'injure':
       return setStatus(game, pick(attending, action.a)!, { kind: 'out' });
+    case 'injureOnCourt': {
+      const out = pick(onCourt, action.a);
+      const into = pick(benchFor(game, game.current), action.b);
+      if (!out || !into) return game;
+      const result = swapNow(game, team, roster, out, into, { thenOut: true });
+      return result.ok ? result.game : game;
+    }
     case 'rest':
       return setStatus(game, pick(attending, action.a)!, { kind: 'resting', segments: action.n });
     case 'available':
@@ -149,11 +157,11 @@ function checkGame(before: Game, after: Game, action: Action): void {
     expect(new Set(ids(lineup)).size).toBe(5);
     for (const id of ids(lineup)) expect(after.attending).toContain(id);
   }
-  // Someone subbed out mid-segment isn't also on the court.
-  if (after.status === 'live') {
-    const court = new Set(ids(after.plan[after.current]));
-    for (const slot of after.subbedOut) expect(court.has(slot.playerId)).toBe(false);
+  // Every played segment records only the 5 players who finished it on the court (D4).
+  for (const lineup of after.played) {
+    expect(new Set(ids(lineup)).size).toBe(5);
   }
+  expect(after.subbedOut).toEqual([]);
 
   // Undo of a change puts back exactly what it changed (C2).
   if (action.kind === 'undoLast' && before.lastChange && before.status === 'live') {
@@ -183,10 +191,10 @@ function checkGame(before: Game, after: Game, action: Action): void {
     }
   }
 
-  // Stats add up: nobody plays more segments than were played, and every segment had at least five.
+  // Stats add up: nobody plays more segments than were played, and every segment credits exactly five players.
   const stats = gameStats(after);
   for (const s of stats) expect(s.played).toBeLessThanOrEqual(after.played.length);
-  expect(stats.reduce((sum, s) => sum + s.played, 0)).toBeGreaterThanOrEqual(5 * after.played.length);
+  expect(stats.reduce((sum, s) => sum + s.played, 0)).toBe(5 * after.played.length);
 }
 
 describe('game day stays sound under any sequence of changes (G1)', () => {

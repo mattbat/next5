@@ -62,7 +62,7 @@ const courtNames = () =>
     .map((li) => li.querySelector('.court-name')!.textContent);
 
 describe('game day changes', () => {
-  it('subs a player out now and credits both players for the segment', async () => {
+  it('subs a player out now and credits only the player who finishes the segment', async () => {
     const user = userEvent.setup();
     const game = await startLiveGame();
     render(<App />);
@@ -71,14 +71,26 @@ describe('game day changes', () => {
     await user.click(first);
     await user.click(screen.getByRole('button', { name: 'Sub out now' }));
     const chooser = screen.getByRole('dialog', { name: `Who replaces ${leaving}?` });
-    expect(within(chooser).getByText(/Both players get credit/)).toBeInTheDocument();
+    expect(within(chooser).getByText(/Only the player who finishes the segment gets credit/)).toBeInTheDocument();
     // Players who can play the open spot come first; pick the first one.
-    await user.click(within(chooser).getAllByRole('button').filter((b) => b.classList.contains('list-item'))[0]!);
+    const replacementBtn = within(chooser).getAllByRole('button').filter((b) => b.classList.contains('list-item'))[0]!;
+    const replacement = replacementBtn.querySelector('.list-title')!.textContent!;
+    await user.click(replacementBtn);
     await confirmIfWarned(user);
     await waitFor(() => expect(courtNames()).not.toContain(leaving));
     const saved = await savedGame(game.id);
-    expect(saved.subbedOut).toHaveLength(1);
+    expect(saved.subbedOut).toEqual([]);
     expect(saved.events.at(-1)?.kind).toBe('swap-now');
+
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await waitFor(async () => expect((await savedGame(game.id)).played).toHaveLength(1));
+    const afterNext = await savedGame(game.id);
+    const roster = await db.players.toArray();
+    const leavingId = roster.find((p) => p.name === leaving)!.id;
+    const replacementId = roster.find((p) => p.name === replacement)!.id;
+    expect(afterNext.played[0]).toHaveLength(5);
+    expect(afterNext.played[0]!.map((s) => s.playerId)).toContain(replacementId);
+    expect(afterNext.played[0]!.map((s) => s.playerId)).not.toContain(leavingId);
   });
 
   it('Undo takes back a sub out now, then Undo is done (C2)', async () => {
@@ -129,9 +141,27 @@ describe('game day changes', () => {
 
     const saved = await savedGame(game.id);
     const injuredId = roster.find((p) => p.name === injured)!.id;
-    expect(saved.statuses[injuredId]).toEqual({ kind: 'out', from: 1 });
-    expect(saved.plan.slice(1).some((l) => l.some((s) => s.playerId === injuredId))).toBe(false);
+    expect(saved.statuses[injuredId]).toEqual({ kind: 'out', from: 0 });
+    expect(saved.plan.some((l) => l.some((s) => s.playerId === injuredId))).toBe(false);
     expect(saved.events.map((e) => e.kind)).toEqual(['swap-now', 'status', 'replan']);
+  });
+
+  it('logs a current-segment replacement without "mid-segment" on the Final screen', async () => {
+    const user = userEvent.setup();
+    await startLiveGame({ advance: 7 });
+    render(<App />);
+    const first = (await screen.findAllByRole('button', { name: /: change$/ }))[0]!;
+    const leaving = first.querySelector('.court-name')!.textContent!;
+    await user.click(first);
+    await user.click(screen.getByRole('button', { name: 'Sub out now' }));
+    const chooser = screen.getByRole('dialog', { name: `Who replaces ${leaving}?` });
+    const replacementBtn = within(chooser).getAllByRole('button').filter((b) => b.classList.contains('list-item'))[0]!;
+    const replacement = replacementBtn.querySelector('.list-title')!.textContent!;
+    await user.click(replacementBtn);
+    await confirmIfWarned(user);
+    await waitFor(() => expect(courtNames()).toContain(replacement));
+    await user.click(screen.getByRole('button', { name: 'End game' }));
+    expect(await screen.findByText(`Q4 · 2 of 2: ${replacement} replaced ${leaving}`)).toBeInTheDocument();
   });
 
   it('rests a bench player, warns while the plan still includes them, and re-plans from the banner', async () => {

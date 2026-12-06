@@ -145,15 +145,15 @@ export function startGame(game: Game): Game {
 }
 
 /**
- * Tapping Next (D1): records who was on the court and moves on. Players
- * subbed out partway through the segment are recorded too, so they get
- * credit for it (D4). On the last segment this ends the game.
+ * Tapping Next (D1): records the lineup finishing the segment on the court and
+ * moves on. Only the 5 players on the court when Next is tapped get credit for
+ * the segment (D4). On the last segment this ends the game.
  */
 export function nextSegment(game: Game): Game {
   if (game.status !== 'live') return game;
   const onCourt = game.plan[game.current];
   if (!onCourt) return game;
-  const played = [...game.played, [...onCourt, ...game.subbedOut]];
+  const played = [...game.played, onCourt];
   // After Next, Undo means "take back Next", not the change before it.
   const rest = withoutLastChange(game);
   if (game.current + 1 >= game.plan.length) {
@@ -189,8 +189,7 @@ export function withUndo(before: Game, after: Game, label: string): Game {
 
 /**
  * Undo (D2): takes back the last thing done on game day. That's the last
- * change if there was one since Next (a swap's credit goes too), otherwise
- * the last Next.
+ * change if there was one since Next, otherwise the last Next.
  */
 export function undoLast(game: Game): Game {
   if (game.status === 'live' && game.lastChange) return { ...withoutLastChange(game), ...game.lastChange.before };
@@ -229,13 +228,9 @@ export function undoSegment(game: Game): Game {
   if (!last) return game;
   const played = game.played.slice(0, -1);
   const current = played.length;
-  // Anyone recorded beyond the segment's lineup had been subbed out mid-segment.
-  const onCourt = new Set(game.plan[current]?.map((s) => s.playerId));
-  const subbedOut = last.filter((s) => !onCourt.has(s.playerId));
   const events = endedEarly(game) ? game.events.slice(0, -1) : game.events;
-  // A change remembered for Undo belongs to the segment being left; restoring
-  // it later would bring back that segment's subbed-out players.
-  return { ...withoutLastChange(game), played, subbedOut, current, status: 'live', events };
+  // A change remembered for Undo belongs to the segment being left.
+  return { ...withoutLastChange(game), played, subbedOut: [], current, status: 'live', events };
 }
 
 

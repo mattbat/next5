@@ -166,11 +166,20 @@ function swapWarnings(before: Game, after: Game, roster: Player[], uncovered: Po
 }
 
 /**
- * Swap now (D4): a player comes off during the current segment. Both players
- * get credit for the segment. The swap is returned with any rules it breaks,
- * so the screen can warn before saving.
+ * Swap now (D4): replaces a player on the court during the current segment.
+ * Only the player who finishes the segment on the court gets credit for it.
+ * When `thenOut` is set (injured or leaving), the leaving player is also marked
+ * out starting from the current segment so it isn't counted as sat. The swap is
+ * returned with any rules it breaks, so the screen can warn before saving.
  */
-export function swapNow(game: Game, team: Team, roster: Player[], outId: PlayerId, inId: PlayerId): SwapResult {
+export function swapNow(
+  game: Game,
+  team: Team,
+  roster: Player[],
+  outId: PlayerId,
+  inId: PlayerId,
+  options?: { thenOut?: boolean },
+): SwapResult {
   const lineup = game.plan[game.current];
   if (game.status !== 'live' || !lineup) return { ok: false, message: 'The game is not in progress.' };
   if (!lineup.some((s) => s.playerId === outId)) return { ok: false, message: `${nameOf(roster, outId)} is not on the court.` };
@@ -178,10 +187,9 @@ export function swapNow(game: Game, team: Team, roster: Player[], outId: PlayerI
     return { ok: false, message: `${nameOf(roster, inId)} is not available to come in.` };
   }
   const swapped = swapInLineup(lineup, outId, inId, game, team, roster);
-  const leaving = lineup.find((s) => s.playerId === outId)!;
-  const subbedOut = [...game.subbedOut.filter((s) => s.playerId !== inId), leaving];
   const plan = game.plan.map((l, i) => (i === game.current ? swapped.lineup : l));
-  const next = withEvent({ ...game, plan, subbedOut }, { kind: 'swap-now', segment: game.current, out: outId, in: inId });
+  let next = withEvent({ ...game, plan, subbedOut: [] }, { kind: 'swap-now', segment: game.current, out: outId, in: inId });
+  if (options?.thenOut) next = setStatus(next, outId, { kind: 'out', fromCurrent: true });
   return { ok: true, game: next, warnings: swapWarnings(game, next, roster, swapped.uncovered) };
 }
 
@@ -212,15 +220,16 @@ export function swapNext(game: Game, team: Team, roster: Player[], outId: Player
 }
 
 /**
- * Sets or clears a player's status (D5). Takes effect from the next segment:
- * the current one is already being played.
+ * Sets or clears a player's status (D5). By default this takes effect from the
+ * next segment; pass `fromCurrent: true` when an on-court player is subbed out
+ * for injury/leaving so the current segment isn't counted as sat.
  */
 export function setStatus(
   game: Game,
   playerId: PlayerId,
-  change: { kind: 'out' } | { kind: 'resting'; segments: number } | null,
+  change: { kind: 'out'; fromCurrent?: boolean } | { kind: 'resting'; segments: number } | null,
 ): Game {
-  const from = game.current + 1;
+  const from = change?.kind === 'out' && change.fromCurrent ? game.current : game.current + 1;
   const statuses = { ...game.statuses };
   let status: PlayerStatus | null = null;
   if (change === null) delete statuses[playerId];
@@ -280,9 +289,9 @@ function engineInput(game: Game, team: Team, roster: Player[], segmentCount: num
   };
 }
 
-/** The current segment as it will be recorded, including anyone subbed out of it. */
+/** The current segment as it will be recorded: the 5 players on the court. */
 function currentAsPlayed(game: Game): Lineup {
-  return [...game.plan[game.current]!, ...game.subbedOut];
+  return game.plan[game.current]!;
 }
 
 /**
