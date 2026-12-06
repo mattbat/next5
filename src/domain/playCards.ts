@@ -4,9 +4,19 @@ import type {
   LineupPlayCards,
   OffenseFormation,
   PlayCardKind,
+  Player,
+  Position,
   StackSide,
 } from '../data/types';
-import type { Lineup, PlayerId } from '../engine';
+import {
+  COURT_SIZE,
+  assignPositions,
+  requiredSlots,
+  type Lineup,
+  type PlayerId,
+  type PositionId,
+  type PositionRequirement,
+} from '../engine';
 
 /**
  * Pure geometry and default positioning for game play cards (Offense, Defense,
@@ -406,4 +416,190 @@ export function animatedStackPositions(
     }
   }
   return out;
+}
+
+// Practice play cards (optional player selection + formation-adapted generic circles)
+
+export type GenericRole = 'G' | 'F' | 'C';
+
+const GENERIC_PREFIX = '__generic:';
+
+const FALLBACK_ROLE_NAME: Record<GenericRole, string> = {
+  G: 'Guard',
+  F: 'Forward',
+  C: 'Center',
+};
+
+const OFFENSE_ROLES: Record<OffenseFormation, readonly GenericRole[]> = {
+  '2-2-1': ['G', 'G', 'F', 'F', 'C'],
+  '1-2-2': ['G', 'F', 'F', 'C', 'C'],
+};
+
+const DEFENSE_ROLES: Record<DefenseFormation, readonly GenericRole[]> = {
+  '2-3': ['G', 'G', 'F', 'F', 'C'],
+  '3-2': ['G', 'F', 'F', 'C', 'C'],
+  'box-1': ['G', 'F', 'F', 'C', 'C'],
+};
+
+const STACK_ROLES: readonly GenericRole[] = ['G', 'G', 'F', 'F', 'C'];
+
+export function isGenericPlayerId(id: PlayerId): boolean {
+  return id.startsWith(GENERIC_PREFIX);
+}
+
+/** The 5 position roles for a given play card & formation when filling generic circles. */
+export function formationRoles(
+  card: PlayCardKind,
+  offenseFormation: OffenseFormation,
+  defenseFormation: DefenseFormation,
+): readonly GenericRole[] {
+  if (card === 'offense') return OFFENSE_ROLES[offenseFormation];
+  if (card === 'defense') return DEFENSE_ROLES[defenseFormation];
+  return STACK_ROLES;
+}
+
+function bestPlayerPosition(player: Player): PositionId | null {
+  let best: PositionId | null = null;
+  let bestSkill = 0;
+  for (const [positionId, skill] of Object.entries(player.skills)) {
+    if ((skill ?? 0) > bestSkill) {
+      best = positionId;
+      bestSkill = skill ?? 0;
+    }
+  }
+  return best;
+}
+
+function dedupeSelectedPlayers(selectedIds: readonly PlayerId[], byId: Map<string, Player>): Player[] {
+  const seen = new Set<PlayerId>();
+  const out: Player[] = [];
+  for (const id of selectedIds) {
+    if (seen.has(id)) continue;
+    const player = byId.get(id);
+    if (!player) continue;
+    seen.add(id);
+    out.push(player);
+    if (out.length >= COURT_SIZE) break;
+  }
+  return out;
+}
+
+/**
+ * Base lineup for the chosen practice players (0..5), used to infer the default
+ * offense formation (1-2-2 if 2+ centers, otherwise 2-2-1) when none is saved.
+ */
+export function practiceBaseLineup(
+  selectedIds: readonly PlayerId[],
+  byId: Map<string, Player>,
+  requirement: PositionRequirement,
+): Lineup {
+  const picked = dedupeSelectedPlayers(selectedIds, byId);
+  if (picked.length === COURT_SIZE) {
+    const assigned = assignPositions(picked, requiredSlots(requirement));
+    if (assigned) return assigned;
+  }
+  return picked.map((p) => ({ playerId: p.id, positionId: bestPlayerPosition(p) }));
+}
+
+export interface PracticeCardView {
+  lineup: Lineup;
+  byId: Map<string, Player>;
+}
+
+function fallbackRoleAffinity(best: PositionId | null, role: GenericRole): number {
+  if (best === 'C') return role === 'F' ? 2 : 0;
+  if (best === 'G') return role === 'F' ? 2 : 0;
+  if (best === 'F') return 1;
+  return 0;
+}
+
+/**
+ * Builds the 5-token lineup and player map for one practice play card.
+ * - With 5 players chosen, assigns positions just like games (falling back to best skill).
+ * - With 0–4 players chosen, places the chosen players in their best matching
+ *   formation slots and fills remaining spots with generic Guard/Forward/Center circles
+ *   that adapt to the active formation.
+ */
+export function practiceCardLineup(
+  selectedIds: readonly PlayerId[],
+  byId: Map<string, Player>,
+  positions: Position[],
+  requirement: PositionRequirement,
+  card: PlayCardKind,
+  offenseFormation: OffenseFormation,
+  defenseFormation: DefenseFormation,
+): PracticeCardView {
+  const picked = dedupeSelectedPlayers(selectedIds, byId);
+  if (picked.length === COURT_SIZE) {
+    return { lineup: practiceBaseLineup(selectedIds, byId, requirement), byId };
+  }
+
+  const roles = formationRoles(card, offenseFormation, defenseFormation);
+  const k = picked.length;
+  const bestPos = picked.map(bestPlayerPosition);
+
+  // Assign the k chosen players to distinct target slots maximizing skill fit.
+  let bestScore = -1;
+  let bestSlots: number[] = [];
+  const used = new Array<boolean>(roles.length).fill(false);
+  const current = new Array<number>(k).fill(0);
+
+  const search = (p: number, score: number) => {
+    if (p === k) {
+      if (score > bestScore) {
+        bestScore = score;
+        bestSlots = [...current];
+      }
+      return;
+    }
+    const player = picked[p]!;
+    for (let s = 0; s < roles.length; s++) {
+      if (used[s]) continue;
+      used[s] = true;
+      current[p] = s;
+      const role = roles[s]!;
+      const skill = player.skills[role];
+      const delta =
+        skill !== undefined
+          ? 10 + skill * 3 + (bestPos[p] === role ? 2 : 0)
+          : fallbackRoleAffinity(bestPos[p]!, role);
+      search(p + 1, score + delta);
+      used[s] = false;
+    }
+  };
+  search(0, 0);
+
+  const ownerBySlot = new Map<number, number>();
+  for (let p = 0; p < k; p++) ownerBySlot.set(bestSlots[p]!, p);
+
+  const mergedById = new Map(byId);
+  const roleCounts: Record<GenericRole, number> = { G: 0, F: 0, C: 0 };
+  const lineup: Lineup = [];
+
+  for (let s = 0; s < roles.length; s++) {
+    const role = roles[s]!;
+    const owner = ownerBySlot.get(s);
+    if (owner !== undefined) {
+      const player = picked[owner]!;
+      const positionId = player.skills[role] !== undefined ? role : bestPos[owner]!;
+      lineup.push({ playerId: player.id, positionId });
+    } else {
+      roleCounts[role] += 1;
+      const id = `${GENERIC_PREFIX}${role}:${roleCounts[role]}`;
+      const name = positions.find((pos) => pos.id === role)?.name ?? FALLBACK_ROLE_NAME[role];
+      mergedById.set(id, {
+        id,
+        teamId: '',
+        name,
+        number: '',
+        skills: { [role]: 2 },
+        active: true,
+        createdAt: 0,
+        updatedAt: 0,
+      });
+      lineup.push({ playerId: id, positionId: role });
+    }
+  }
+
+  return { lineup, byId: mergedById };
 }

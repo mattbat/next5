@@ -78,6 +78,11 @@ const isLineupPlayCards: Check = (value) => {
 };
 const isPlayCardsMap: Check = (value) =>
   isObject(value) && Object.keys(value).length <= MAX_SEGMENTS && recordOf(isLineupPlayCards)(value);
+const isPracticePlayCards: Check = (value) => {
+  if (!isObject(value)) return false;
+  const { players, cards } = value;
+  return listOf(isString, 5)(players) && (cards === undefined || isLineupPlayCards(cards));
+};
 const isLastChange = exact({
   label: isString,
   before: exact({
@@ -188,6 +193,7 @@ const practiceFields = shape({
       status: oneOf('planned', 'live', 'done'),
     }),
   }),
+  playCards: isPracticePlayCards,
 });
 
 /** A practice's fields are well formed, and a live practice's current block is in its plan. */

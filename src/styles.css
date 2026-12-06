@@ -555,6 +555,11 @@ input[type='time']::-webkit-date-and-time-value {
   color: var(--text-3);
 }
 
+.list-item.check.disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
 /* Forms */
 
 .inline-form {
@@ -868,6 +873,10 @@ input[type='time']::-webkit-date-and-time-value {
   display: flex;
   align-items: flex-end;
   animation: fade 160ms ease;
+}
+
+.sheet-backdrop.over-modal {
+  z-index: 70;
 }
 
 .sheet {
@@ -2594,10 +2603,23 @@ textarea:focus {
   min-width: 0;
 }
 
+.run-station-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 .run-station h2 {
   margin: 0;
+  min-width: 0;
   font-size: 22px;
   overflow-wrap: anywhere;
+}
+
+.run-station-head .play-open-btn {
+  flex: none;
+  margin-top: 2px;
 }
 
 .run-station .hint {

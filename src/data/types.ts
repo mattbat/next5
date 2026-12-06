@@ -147,6 +147,15 @@ export interface LineupPlayCards {
   };
 }
 
+/**
+ * Practice play cards: optional chosen players (up to 5; empty = generic
+ * Guard/Forward/Center spots) plus customized Offense, Defense and Stack cards.
+ */
+export interface PracticePlayCards {
+  players: PlayerId[];
+  cards?: LineupPlayCards;
+}
+
 /** The parts of a game a game-day change touches, kept for Undo (D2). */
 export type ChangeSnapshot = Pick<Game, 'plan' | 'subbedOut' | 'statuses' | 'attending' | 'locks' | 'events' | 'warnings'>;
 
@@ -253,6 +262,8 @@ export interface Practice extends Record {
   improve: string;
   /** The run state before the last timer button, so Undo can put it back (PR7a). */
   lastRun?: PracticeUndo;
+  /** Shared play cards for this practice (Offense, Defense, Inbounding Stack). */
+  playCards?: PracticePlayCards;
 }
 
 /** What a timer button changed, for Undo (PR7a). */

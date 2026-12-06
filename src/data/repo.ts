@@ -3,7 +3,7 @@ import { receivedHandoff, roleOf, type GameHandoff } from './handoff';
 import { DEFAULT_FORMAT, DEFAULT_POSITIONS, DEFAULT_RULES, DEMO_PLAYERS } from './defaults';
 import { setStationPlayer } from '../domain/practice';
 import { STARTER_DRILLS } from './starterDrills';
-import type { Drill, Game, LineupPlayCards, Player, Practice, Station, Team } from './types';
+import type { Drill, Game, LineupPlayCards, Player, Practice, PracticePlayCards, Station, Team } from './types';
 
 /**
  * The only module that reads and writes storage. Screens call these
@@ -287,12 +287,76 @@ export async function deletePractice(id: string): Promise<void> {
   await db.practices.delete(id);
 }
 
+function withPracticePlayCardPlayers(
+  current: PracticePlayCards | undefined,
+  nextPlayers: string[],
+): PracticePlayCards | undefined {
+  const players = [...new Set(nextPlayers)].slice(0, 5);
+  const prevCards = current?.cards;
+  const cards: LineupPlayCards | undefined = prevCards
+    ? {
+        ...(prevCards.offense ? { offense: { formation: prevCards.offense.formation, positions: {} } } : {}),
+        ...(prevCards.defense ? { defense: { formation: prevCards.defense.formation, positions: {} } } : {}),
+        ...(prevCards.stack ? { stack: { side: prevCards.stack.side, positions: {} } } : {}),
+      }
+    : undefined;
+  const hasCards = Boolean(cards && (cards.offense || cards.defense || cards.stack));
+  return players.length > 0 || hasCards ? { players, ...(hasCards ? { cards } : {}) } : undefined;
+}
+
 export async function togglePracticeAttending(practiceId: string, playerId: string): Promise<void> {
   await editPractice(practiceId, (p) => {
     const attending = p.attending.includes(playerId) ? p.attending.filter((id) => id !== playerId) : [...p.attending, playerId];
-    // Someone not coming can't be on a scrimmage team.
+    // Someone not coming can't be on a scrimmage team or practice play cards.
     const teams = { A: p.teams.A.filter((id) => attending.includes(id)), B: p.teams.B.filter((id) => attending.includes(id)) };
-    return { attending, teams };
+    if (!p.playCards) return { attending, teams };
+    const players = p.playCards.players.filter((id) => attending.includes(id));
+    if (players.length === p.playCards.players.length) return { attending, teams };
+    return { attending, teams, playCards: withPracticePlayCardPlayers(p.playCards, players) };
+  });
+}
+
+/**
+ * Updates a practice's shared play-card layouts from the latest saved copy
+ * inside a transaction, so fast drags never overwrite concurrent timer edits.
+ */
+export async function updatePracticePlayCards(
+  practiceId: string,
+  change: (current: LineupPlayCards | undefined) => LineupPlayCards | undefined,
+): Promise<void> {
+  await editPractice(practiceId, (p) => {
+    const current = p.playCards;
+    const updated = change(current?.cards);
+    const hasCards = Boolean(updated && (updated.offense || updated.defense || updated.stack));
+    const players = current?.players ?? [];
+    const playCards: PracticePlayCards | undefined =
+      players.length > 0 || hasCards ? { players, ...(hasCards ? { cards: updated } : {}) } : undefined;
+    return { playCards };
+  });
+}
+
+/**
+ * Sets which players (up to 5; empty = generic Guard/Forward/Center spots)
+ * appear on a practice's play cards. Keeps chosen formations and stack side
+ * while clearing dragged positions so the new group starts cleanly spaced.
+ */
+export async function setPracticePlayCardPlayers(practiceId: string, nextPlayers: string[]): Promise<void> {
+  await editPractice(practiceId, (p) => {
+    const players = [...new Set(nextPlayers)].slice(0, 5);
+    const prev = p.playCards?.players ?? [];
+    if (prev.length === players.length && prev.every((id, i) => id === players[i])) return null;
+    return { playCards: withPracticePlayCardPlayers(p.playCards, players) };
+  });
+}
+
+/** Adds or removes one player from a practice's play cards (up to 5), transaction-safe for fast taps. */
+export async function togglePracticePlayCardPlayer(practiceId: string, playerId: string): Promise<void> {
+  await editPractice(practiceId, (p) => {
+    const prev = p.playCards?.players ?? [];
+    const has = prev.includes(playerId);
+    if (!has && prev.length >= 5) return null;
+    const players = has ? prev.filter((id) => id !== playerId) : [...prev, playerId];
+    return { playCards: withPracticePlayCardPlayers(p.playCards, players) };
   });
 }
 

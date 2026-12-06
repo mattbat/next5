@@ -12,8 +12,11 @@ import {
   deleteTeam,
   editPractice,
   newId,
+  setPracticePlayCardPlayers,
   togglePracticeAttending,
+  togglePracticePlayCardPlayer,
   toggleStationPlayer,
+  updatePracticePlayCards,
   updateStation,
 } from './repo';
 import { STARTER_DRILLS } from './starterDrills';
@@ -109,6 +112,55 @@ describe('practices', () => {
     await createPractice(team);
     await deleteTeam(team.id);
     expect(await db.practices.count()).toBe(0);
+  });
+
+  it('persists practice play cards, caps players at 5, and drops absent players', async () => {
+    const team = await createDemoTeam();
+    const practice = await createPractice(team);
+    const ids = practice.attending;
+
+    // Concurrent toggles save without losing taps and stop at 5.
+    await Promise.all(ids.slice(0, 6).map((id) => togglePracticePlayCardPlayer(practice.id, id)));
+    let saved = (await db.practices.get(practice.id))!;
+    expect(saved.playCards?.players).toHaveLength(5);
+    expect(isValidPractice(saved)).toBe(true);
+
+    // Custom formation & position save, then switching players preserves formation while clearing positions.
+    await updatePracticePlayCards(practice.id, () => ({
+      offense: { formation: '1-2-2', positions: { [ids[0]!]: { x: 40, y: 55 } } },
+      defense: { formation: 'box-1', positions: { [ids[0]!]: { x: 50, y: 60 } } },
+      stack: { side: 'left', positions: { [ids[0]!]: { x: 37, y: 7.5 } } },
+    }));
+    await setPracticePlayCardPlayers(practice.id, [ids[0]!, ids[1]!]);
+    saved = (await db.practices.get(practice.id))!;
+    expect(saved.playCards).toEqual({
+      players: [ids[0], ids[1]],
+      cards: {
+        offense: { formation: '1-2-2', positions: {} },
+        defense: { formation: 'box-1', positions: {} },
+        stack: { side: 'left', positions: {} },
+      },
+    });
+    expect(isValidPractice(saved)).toBe(true);
+
+    // Marking a chosen player not attending removes them from play cards.
+    await togglePracticeAttending(practice.id, ids[0]!);
+    saved = (await db.practices.get(practice.id))!;
+    expect(saved.playCards?.players).toEqual([ids[1]]);
+
+    // Clearing back to generic positions keeps formations; clearing cards too removes playCards.
+    await setPracticePlayCardPlayers(practice.id, []);
+    await updatePracticePlayCards(practice.id, () => undefined);
+    expect((await db.practices.get(practice.id))!.playCards).toBeUndefined();
+
+    // Validation rejects malformed practice playCards (over 5 players or bad formation).
+    expect(isValidPractice({ ...practice, playCards: { players: ids.slice(0, 6) } })).toBe(false);
+    expect(
+      isValidPractice({
+        ...practice,
+        playCards: { players: [], cards: { offense: { formation: '4-out', positions: {} } } },
+      }),
+    ).toBe(false);
   });
 });
 
