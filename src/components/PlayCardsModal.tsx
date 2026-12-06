@@ -18,6 +18,7 @@ import {
   defaultOffenseFormation,
   defaultOffensePositions,
   defaultStackPositions,
+  isSidelineStack,
   mirrorPositions,
   resolvePlayCards,
 } from '../domain/playCards';
@@ -44,6 +45,8 @@ const DEFENSE_OPTIONS: { value: DefenseFormation; label: string }[] = [
 const STACK_SIDES: { value: StackSide; label: string }[] = [
   { value: 'left', label: 'Left lane' },
   { value: 'right', label: 'Right lane' },
+  { value: 'left-sideline', label: 'Left side' },
+  { value: 'right-sideline', label: 'Right side' },
 ];
 
 export type AnimStage = 0 | 1 | 2 | 3 | 4 | 'all';
@@ -188,8 +191,11 @@ export function PlayCardsModal({
   const setStackSide = (side: StackSide) => {
     if (readOnly || side === resolved.stack.side) return;
     setAnimStage(0);
-    const mirrored = mirrorPositions(resolved.stack.positions);
-    onSave((cur) => ({ ...cur, stack: { side, positions: mirrored } }));
+    const sameOrientation = isSidelineStack(side) === isSidelineStack(resolved.stack.side);
+    const nextPositions = sameOrientation
+      ? mirrorPositions(resolved.stack.positions)
+      : defaultStackPositions(active.lineup, side);
+    onSave((cur) => ({ ...cur, stack: { side, positions: nextPositions } }));
   };
 
   const resetCurrentCard = () => {
@@ -227,12 +233,6 @@ export function PlayCardsModal({
       : kind === 'defense'
         ? resolved.defense.positions
         : animatedStackPositions(resolved.stack.positions, stackPlan, animStage);
-
-  const activeMove =
-    kind === 'stack' && typeof animStage === 'number' && animStage > 0
-      ? stackPlan.moves.find((m) => m.step === animStage)
-      : undefined;
-  const activeMoverName = activeMove ? (active.byId.get(activeMove.playerId)?.name ?? 'Player') : null;
 
   return (
     <div
@@ -281,35 +281,46 @@ export function PlayCardsModal({
         )}
 
         {kind === 'defense' && (
-          <div className="play-cards-bar">
-            <div className="play-pills" role="radiogroup" aria-label="Defense formation">
-              {DEFENSE_OPTIONS.map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  role="radio"
-                  aria-checked={resolved.defense.formation === opt.value}
-                  className={resolved.defense.formation === opt.value ? 'on' : ''}
-                  disabled={readOnly}
-                  onClick={() => setDefenseFormation(opt.value)}
-                >
-                  {opt.label}
+          <>
+            <div className="play-cards-bar">
+              <div className="play-pills" role="radiogroup" aria-label="Defense formation">
+                {DEFENSE_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={resolved.defense.formation === opt.value}
+                    className={resolved.defense.formation === opt.value ? 'on' : ''}
+                    disabled={readOnly}
+                    onClick={() => setDefenseFormation(opt.value)}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+              {!readOnly && !toolbarAction && (
+                <button type="button" className="play-chip" onClick={resetCurrentCard}>
+                  ↺ Reset
                 </button>
-              ))}
+              )}
             </div>
-            {!readOnly && (
-              <button type="button" className="play-chip" onClick={resetCurrentCard}>
-                ↺ Reset
-              </button>
+            {toolbarAction && (
+              <div className="play-cards-bar">
+                {!readOnly && (
+                  <button type="button" className="play-chip" onClick={resetCurrentCard}>
+                    ↺ Reset
+                  </button>
+                )}
+                {toolbarAction}
+              </div>
             )}
-            {toolbarAction}
-          </div>
+          </>
         )}
 
         {kind === 'stack' && (
           <>
             <div className="play-cards-bar">
-              <div className="play-pills" role="radiogroup" aria-label="Stack side">
+              <div className="play-pills stack-pills" role="radiogroup" aria-label="Stack side">
                 {STACK_SIDES.map((opt) => (
                   <button
                     key={opt.value}
@@ -324,6 +335,8 @@ export function PlayCardsModal({
                   </button>
                 ))}
               </div>
+            </div>
+            <div className="play-cards-bar">
               <button
                 type="button"
                 aria-pressed={showAnnotations}
@@ -362,11 +375,6 @@ export function PlayCardsModal({
                 <button type="button" className="play-chip" onClick={() => setAnimStage(0)}>
                   Stop
                 </button>
-              )}
-              {activeMove && activeMoverName && (
-                <span className="stack-caption" aria-live="polite">
-                  {activeMove.step}. {activeMoverName}: {activeMove.label}
-                </span>
               )}
             </div>
           </>

@@ -227,31 +227,59 @@ export function defaultDefensePositions(
 
 export const DEFAULT_STACK_SIDE: StackSide = 'right';
 
-/** Vertical coordinates of the 4 players in the stack, starting at the 3rd hash mark with generous spacing so names never overlap. */
+export function isSidelineStack(side: StackSide): boolean {
+  return side === 'left-sideline' || side === 'right-sideline';
+}
+
+/** Vertical coordinates of the 4 players in a baseline lane stack, starting at the 3rd hash mark. */
 export const STACK_LINE_Y = [THIRD_HASH_Y, THIRD_HASH_Y + 14.5, THIRD_HASH_Y + 29, THIRD_HASH_Y + 43.5] as const;
+
+/**
+ * Sideline stack y-coordinate: midway between the top of the 3-point arc
+ * (y ≈ 53.55) and the half-court line (y = 97.5).
+ */
+export const SIDELINE_STACK_Y = 75;
+
+/** Sideline inbounder x-coordinate for left sideline (right sideline mirrors to 100 - x). */
+export const SIDELINE_INBOUNDER_X = 10;
+
+/** Horizontal x-coordinates of the 4 stack players from the left sideline inward (right sideline mirrors across x = 50). */
+export const SIDELINE_STACK_X = [27, 43.5, 60, 76.5] as const;
 
 export function stackLaneX(side: StackSide): number {
   return side === 'right' ? COURT.laneRightX : COURT.laneLeftX;
 }
 
 /**
- * Defaults to a Center inbounding from the baseline, and the other four players
- * in a single-file line along the chosen side of the lane starting at the 3rd
- * hash mark up from the baseline.
+ * Defaults to a Center inbounding from the baseline (for lane stacks) or the
+ * chosen sideline midway between the top of the 3-point arc and half-court
+ * (for sideline stacks), with the other four players in a single-file line.
  */
 export function defaultStackPositions(
   lineup: Lineup,
   side: StackSide = DEFAULT_STACK_SIDE,
 ): Record<PlayerId, CourtPoint> {
-  const laneX = stackLaneX(side);
   const inbounder =
     lineup.find((s) => s.positionId === 'C') ??
     lineup.find((s) => s.positionId === 'F') ??
     lineup[lineup.length - 1];
   const result: Record<PlayerId, CourtPoint> = {};
   if (!inbounder) return result;
-  result[inbounder.playerId] = { x: laneX, y: COURT.inbounderY };
   const line = lineup.filter((s) => s.playerId !== inbounder.playerId);
+
+  if (isSidelineStack(side)) {
+    const isLeft = side === 'left-sideline';
+    const mx = (x: number) => (isLeft ? x : roundCoord(100 - x));
+    result[inbounder.playerId] = { x: mx(SIDELINE_INBOUNDER_X), y: SIDELINE_STACK_Y };
+    line.forEach((slot, i) => {
+      const baseX = SIDELINE_STACK_X[i] ?? Math.min(COURT_BOUNDS.maxX, SIDELINE_INBOUNDER_X + (i + 1) * 16);
+      result[slot.playerId] = { x: mx(baseX), y: SIDELINE_STACK_Y };
+    });
+    return result;
+  }
+
+  const laneX = stackLaneX(side);
+  result[inbounder.playerId] = { x: laneX, y: COURT.inbounderY };
   line.forEach((slot, i) => {
     const y = STACK_LINE_Y[i] ?? Math.min(COURT_BOUNDS.maxY, THIRD_HASH_Y + i * 11);
     result[slot.playerId] = { x: laneX, y };
@@ -343,11 +371,12 @@ export interface StackPlan {
 
 /**
  * Derives the inbounder and ordered 1st–4th stack cuts dynamically from the
- * players' current coordinates (ordered by distance from the baseline):
- * - Closest to baseline: Inbounder
- * - 1st player: parallel to baseline AWAY from the basket
- * - 2nd player: parallel to baseline TOWARD the basket
- * - 3rd player: forward TOWARD the inbounder
+ * players' current coordinates (ordered by distance from the inbounding boundary:
+ * baseline for lane stacks, or the chosen sideline for sideline stacks):
+ * - Closest to boundary: Inbounder
+ * - 1st player: parallel to boundary AWAY from the basket
+ * - 2nd player: parallel to boundary TOWARD the basket
+ * - 3rd player: forward TOWARD the inbounder (curving around the stack)
  * - 4th player: pops back AWAY from the inbounder
  */
 export function computeStackPlan(
@@ -355,11 +384,14 @@ export function computeStackPlan(
   positions: Record<PlayerId, CourtPoint>,
   side: StackSide,
 ): StackPlan {
+  const sideline = isSidelineStack(side);
   const ordered = [...lineup]
     .filter((s) => positions[s.playerId] !== undefined)
     .sort((a, b) => {
       const pa = positions[a.playerId]!;
       const pb = positions[b.playerId]!;
+      if (side === 'left-sideline') return pa.x - pb.x || pa.y - pb.y || a.playerId.localeCompare(b.playerId);
+      if (side === 'right-sideline') return pb.x - pa.x || pa.y - pb.y || a.playerId.localeCompare(b.playerId);
       return pa.y - pb.y || pa.x - pb.x || a.playerId.localeCompare(b.playerId);
     });
 
@@ -367,7 +399,38 @@ export function computeStackPlan(
 
   const inbounderId = ordered[0]!.playerId;
   const stackPlayers = ordered.slice(1, 5);
-  // Direction away from the basket (x = 50): right side moves +x, left side moves -x.
+
+  if (sideline) {
+    // Direction moving inward away from the inbounding sideline: +1 from left, -1 from right.
+    const inwardDir = side === 'left-sideline' ? 1 : -1;
+    const moves: StackMove[] = stackPlayers.map((slot, index) => {
+      const step = (index + 1) as 1 | 2 | 3 | 4;
+      const from = positions[slot.playerId]!;
+      if (step === 1) {
+        // Parallel to sideline AWAY from the basket (toward half-court, +y).
+        const to = clampPoint({ x: from.x, y: from.y + 15.5 }, false);
+        return { playerId: slot.playerId, step, from, to, label: 'Away from basket' };
+      }
+      if (step === 2) {
+        // Parallel to sideline TOWARD the basket (-y).
+        const to = clampPoint({ x: from.x, y: from.y - 22 }, false);
+        return { playerId: slot.playerId, step, from, to, label: 'Toward basket' };
+      }
+      if (step === 3) {
+        // Forward toward the inbounder, arcing cleanly around the away-from-basket side of the stack.
+        const targetX = side === 'left-sideline' ? Math.max(20, from.x - 39) : Math.min(80, from.x + 39);
+        const to = clampPoint({ x: targetX, y: from.y }, false);
+        const control = clampPoint({ x: (from.x + to.x) / 2, y: from.y + 11 }, false);
+        return { playerId: slot.playerId, step, from, to, control, label: 'Forward to inbounder' };
+      }
+      // 4th player pops back straight away from the inbounder.
+      const to = clampPoint({ x: from.x + inwardDir * 14, y: from.y }, false);
+      return { playerId: slot.playerId, step, from, to, label: 'Pop back' };
+    });
+    return { inbounderId, moves };
+  }
+
+  // Baseline lane stack: direction away from the basket (x = 50): right side moves +x, left side moves -x.
   const awayDir = side === 'right' ? 1 : -1;
 
   const moves: StackMove[] = stackPlayers.map((slot, index) => {

@@ -153,7 +153,19 @@ describe('practices', () => {
     await updatePracticePlayCards(practice.id, () => undefined);
     expect((await db.practices.get(practice.id))!.playCards).toBeUndefined();
 
-    // Validation rejects malformed practice playCards (over 5 players or bad formation).
+    // Validation accepts sideline stack sides and rejects malformed practice playCards.
+    expect(
+      isValidPractice({
+        ...practice,
+        playCards: { players: [], cards: { stack: { side: 'left-sideline', positions: {} } } },
+      }),
+    ).toBe(true);
+    expect(
+      isValidPractice({
+        ...practice,
+        playCards: { players: [], cards: { stack: { side: 'right-sideline', positions: {} } } },
+      }),
+    ).toBe(true);
     expect(isValidPractice({ ...practice, playCards: { players: ids.slice(0, 6) } })).toBe(false);
     expect(
       isValidPractice({

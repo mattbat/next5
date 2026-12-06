@@ -73,7 +73,9 @@ const isLineupPlayCards: Check = (value) => {
     offense === undefined || exact({ formation: oneOf('1-2-2', '2-2-1'), positions: isPositionsMap })(offense);
   const okDefense =
     defense === undefined || exact({ formation: oneOf('2-3', '3-2', 'box-1'), positions: isPositionsMap })(defense);
-  const okStack = stack === undefined || exact({ side: oneOf('left', 'right'), positions: isPositionsMap })(stack);
+  const okStack =
+    stack === undefined ||
+    exact({ side: oneOf('left', 'right', 'left-sideline', 'right-sideline'), positions: isPositionsMap })(stack);
   return okOffense && okDefense && okStack;
 };
 const isPlayCardsMap: Check = (value) =>

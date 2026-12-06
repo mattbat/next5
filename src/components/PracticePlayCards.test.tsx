@@ -129,11 +129,14 @@ describe('PracticePlayCards on PracticeRunScreen', () => {
     expect(within(modal).getByRole('button', { name: 'Players (5/5)' })).toBeInTheDocument();
     expect(within(modal).queryByText('Guard')).not.toBeInTheDocument();
 
-    // Stack card animates with real players.
+    // Stack card animates with real players and supports Left/Right sideline options without caption text.
     await user.click(within(modal).getByRole('button', { name: 'Next ›' }));
     expect(within(modal).getByRole('heading', { name: 'Inbounding Stack' })).toBeInTheDocument();
+    await user.click(within(modal).getByRole('radio', { name: 'Left side' }));
+    await waitFor(() => expect(within(modal).getByRole('radio', { name: 'Left side' })).toBeChecked());
     await user.click(within(modal).getByRole('button', { name: 'Step 1→4' }));
-    expect(within(modal).getByText(/1\..*Away from basket/)).toBeInTheDocument();
+    expect(within(modal).getByRole('button', { name: 'Step 1/4 →' })).toBeInTheDocument();
+    expect(within(modal).queryByText(/Away from basket/)).not.toBeInTheDocument();
 
     // Close Play cards, advance to the next drill block, and reopen: same players & formations persist!
     await user.click(within(modal).getAllByRole('button', { name: 'Done' }).at(-1)!);

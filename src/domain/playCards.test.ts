@@ -6,6 +6,9 @@ import type { Lineup } from '../engine';
 import {
   COURT,
   COURT_BOUNDS,
+  SIDELINE_INBOUNDER_X,
+  SIDELINE_STACK_X,
+  SIDELINE_STACK_Y,
   STACK_LINE_Y,
   THIRD_HASH_Y,
   animatedStackPositions,
@@ -17,6 +20,7 @@ import {
   defaultStackPositions,
   formationRoles,
   isGenericPlayerId,
+  isSidelineStack,
   lineupKey,
   mirrorPositions,
   practiceBaseLineup,
@@ -141,6 +145,47 @@ describe('inbounding stack defaults, mirroring, annotations and animation', () =
     const mirrored = mirrorPositions(right);
     const left = defaultStackPositions(lineup2G2F1C, 'left');
     expect(mirrored).toEqual(left);
+
+    const leftSide = defaultStackPositions(lineup2G2F1C, 'left-sideline');
+    const rightSide = defaultStackPositions(lineup2G2F1C, 'right-sideline');
+    expect(mirrorPositions(leftSide)).toEqual(rightSide);
+  });
+
+  it('places sideline stack midway between 3-point arc and half-court with 4 oriented cuts', () => {
+    expect(isSidelineStack('left-sideline')).toBe(true);
+    expect(isSidelineStack('right-sideline')).toBe(true);
+    expect(isSidelineStack('left')).toBe(false);
+
+    for (const side of ['left-sideline', 'right-sideline'] as StackSide[]) {
+      const pos = defaultStackPositions(lineup2G2F1C, side);
+      const expectedInboundX = side === 'left-sideline' ? SIDELINE_INBOUNDER_X : 100 - SIDELINE_INBOUNDER_X;
+      expect(pos.c1).toEqual({ x: expectedInboundX, y: SIDELINE_STACK_Y });
+      const stackXs = ['g1', 'g2', 'f1', 'f2'].map((id) => pos[id]!.x);
+      expect(stackXs).toEqual(
+        SIDELINE_STACK_X.map((x) => (side === 'left-sideline' ? x : 100 - x)),
+      );
+      for (const id of ['g1', 'g2', 'f1', 'f2']) {
+        expect(pos[id]!.y).toBe(SIDELINE_STACK_Y);
+      }
+
+      const plan = computeStackPlan(lineup2G2F1C, pos, side);
+      expect(plan.inbounderId).toBe('c1');
+      expect(plan.moves).toHaveLength(4);
+      const [m1, m2, m3, m4] = plan.moves;
+      // 1st player: parallel to sideline AWAY from basket (+y toward half-court)
+      expect(m1!.to.x).toBe(m1!.from.x);
+      expect(m1!.to.y).toBeGreaterThan(m1!.from.y);
+      // 2nd player: parallel to sideline TOWARD basket (-y toward hoop)
+      expect(m2!.to.x).toBe(m2!.from.x);
+      expect(m2!.to.y).toBeLessThan(m2!.from.y);
+      // 3rd player: forward TOWARD inbounder with curved control point
+      expect(m3!.control).toBeDefined();
+      if (side === 'left-sideline') expect(m3!.to.x).toBeLessThan(m3!.from.x);
+      else expect(m3!.to.x).toBeGreaterThan(m3!.from.x);
+      // 4th player: pops back AWAY from inbounder
+      if (side === 'left-sideline') expect(m4!.to.x).toBeGreaterThan(m4!.from.x);
+      else expect(m4!.to.x).toBeLessThan(m4!.from.x);
+    }
   });
 
   it('computes the 4 stack movements accurately for both right and left lane', () => {
@@ -230,7 +275,7 @@ describe('play cards properties', () => {
         lineupArb,
         fc.constantFrom<OffenseFormation>('1-2-2', '2-2-1'),
         fc.constantFrom<DefenseFormation>('2-3', '3-2', 'box-1'),
-        fc.constantFrom<StackSide>('left', 'right'),
+        fc.constantFrom<StackSide>('left', 'right', 'left-sideline', 'right-sideline'),
         (lineup, offForm, defForm, side) => {
           const checkMap = (map: Record<string, { x: number; y: number }>, minY: number) => {
             const keys = Object.keys(map);

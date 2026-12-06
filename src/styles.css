@@ -2845,7 +2845,7 @@ textarea:focus {
 .play-cards-controls {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
   flex: none;
   max-width: 680px;
   width: 100%;
@@ -2861,14 +2861,14 @@ textarea:focus {
 
 .play-pills {
   display: inline-flex;
-  padding: 3px;
+  padding: 2px;
   border-radius: 10px;
   background: var(--surface);
   border: 1px solid var(--line);
 }
 
 .play-pills button {
-  min-height: 34px;
+  min-height: 30px;
   padding: 0 10px;
   border: none;
   border-radius: 7px;
@@ -2879,14 +2879,28 @@ textarea:focus {
   white-space: nowrap;
 }
 
+.play-pills.stack-pills {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  width: 100%;
+}
+
+.play-pills.stack-pills button {
+  padding: 0 4px;
+  font-size: 12px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .play-pills button.on {
   background: var(--accent);
   color: var(--accent-ink);
 }
 
 .play-chip {
-  min-height: 36px;
-  padding: 0 11px;
+  min-height: 32px;
+  padding: 0 10px;
   border-radius: 10px;
   border: 1px solid var(--line);
   background: var(--surface);
@@ -2904,16 +2918,6 @@ textarea:focus {
 
 .play-chip:active {
   opacity: 0.82;
-}
-
-.stack-caption {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-2);
-  margin-left: auto;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .play-cards-body {
@@ -3154,6 +3158,12 @@ textarea:focus {
 :root[data-theme='light'] .token-name {
   background: rgba(15, 23, 42, 0.88);
   color: #ffffff;
+}
+
+.court-stage.sideline-stack .token-name {
+  max-width: 74px;
+  padding: 1px 6px;
+  font-size: clamp(11px, 3.2cqw, 15px);
 }
 
 .play-cards-foot {

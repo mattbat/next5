@@ -124,7 +124,7 @@ export interface Game extends Record {
 export type PlayCardKind = 'offense' | 'defense' | 'stack';
 export type OffenseFormation = '1-2-2' | '2-2-1';
 export type DefenseFormation = '2-3' | '3-2' | 'box-1';
-export type StackSide = 'left' | 'right';
+export type StackSide = 'left' | 'right' | 'left-sideline' | 'right-sideline';
 
 /** Normalized court point: x in [0, 100] (left→right), y in [0, 100] (baseline→half-court). */
 export interface CourtPoint {
