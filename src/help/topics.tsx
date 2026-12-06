@@ -510,8 +510,8 @@ export const TOPICS: Topic[] = [
         <Shot name="gameday-player" />
         <h2>Sub someone out right now</h2>
         <p>
-          Tap the player on the court, then <b>Sub out now</b>, and pick who goes in. Both players get credit for the
-          segment.
+          Tap the player on the court, then <b>Sub out now</b>, and pick who goes in. Only the player who finishes the
+          segment on the court gets credit for it.
         </p>
         <h2>Send in someone else at the next sub</h2>
         <p>
@@ -581,8 +581,8 @@ export const TOPICS: Topic[] = [
             <b>Plan</b>: segments they had in the plan when the game started (up to where it ended, if it ended early).
           </li>
           <li>
-            <b>Played</b>: segments they actually played. A sub in the middle of a segment counts for both players. It’s
-            highlighted when it’s below the plan.
+            <b>Played</b>: segments they actually played. If you sub someone out during a segment, only the player who
+            finishes the segment gets credit. It’s highlighted when it’s below the plan.
           </li>
           <li>
             <b>Sat</b>: segments they sat while available. Time out injured, resting or not yet there isn’t counted.
@@ -865,8 +865,9 @@ export const TOPICS: Topic[] = [
         </dd>
         <dt>A segment ran long, or I subbed mid-segment</dt>
         <dd>
-          next5 counts segments, not minutes. A mid-segment sub counts the segment for both players. Fairness is best
-          effort: it gets everyone close, and the season stats show how it’s going.
+          next5 counts segments, not minutes. When you sub someone out during a segment, only the player who finishes
+          the segment gets credit for it. Fairness is best effort: it gets everyone close, and the season stats show how
+          it’s going.
         </dd>
         <dt>My teams disappeared</dt>
         <dd>

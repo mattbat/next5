@@ -212,9 +212,9 @@ function Live({
   };
 
   const pickNow = (outId: string, inId: string, thenOut: boolean) =>
-    confirmOrApply(inId, swapNow(game, team, roster, outId, inId), (changed) => {
+    confirmOrApply(inId, swapNow(game, team, roster, outId, inId, { thenOut }), (changed) => {
       setPending(null);
-      if (thenOut) return void saveAndOfferReplan(withUndo(game, setStatus(changed, outId, { kind: 'out' }), 'Injured'));
+      if (thenOut) return void saveAndOfferReplan(withUndo(game, changed, 'Injured'));
       void saveGame(withUndo(game, changed, 'Sub out now'));
       close();
     });
@@ -408,7 +408,7 @@ function Live({
           hint={
             sheet.thenOut
               ? `${name(sheet.outId)} will be out for the rest of the game.`
-              : 'Both players get credit for this segment.'
+              : 'Only the player who finishes the segment gets credit.'
           }
           candidates={benchFor(game, game.current)}
           byId={byId}
@@ -462,7 +462,7 @@ function describeEvent(event: GameEvent, game: Game, byId: Map<string, Player>):
   const when = segmentLabel(game.format, event.segment).text;
   switch (event.kind) {
     case 'swap-now':
-      return `${when}: ${name(event.in)} replaced ${name(event.out)} mid-segment`;
+      return `${when}: ${name(event.in)} replaced ${name(event.out)}`;
     case 'swap-next':
       return `${when}: ${name(event.in)} went in instead of ${name(event.out)}`;
     case 'status':

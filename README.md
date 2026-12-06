@@ -63,7 +63,7 @@ The screen stays awake during a game. If the phone locks anyway, or you switch a
 
 ### When the game doesn't go to plan
 
-- **Sub someone out right now:** tap the player in the **On court** list, then **Sub out now**, and pick who goes in. Both players get credit for that segment.
+- **Sub someone out right now:** tap the player in the **On court** list, then **Sub out now**, and pick who goes in. Only the player who finishes the segment gets credit for it.
 - **Send in someone else at the next sub:** tap a green **▲ IN** player and pick a replacement. Only the next lineup changes, and a later re-plan keeps your pick.
 - **Injury, or a player leaves:** tap the player, then **Injured or leaving**. If they're on the court, pick who replaces them now. They're out for the rest of the game.
 - **Give someone a rest:** tap the player, then **Rest for 1, 2 or 3 segments**.

@@ -101,23 +101,63 @@ describe('availability', () => {
 });
 
 describe('swapNow', () => {
-  it('replaces a player on the court and credits both for the segment', () => {
+  it('replaces a player on the court and credits only the player who finishes the segment', () => {
     const game = liveGame();
     const out = game.plan[0]!.find((s) => s.positionId === 'F')!.playerId;
     const into = benchFor(game, 0).find((id) => roster.find((p) => p.id === id)!.skills.F)!;
     const swapped = unwrap(swapNow(game, team, roster, out, into)).game;
     expect(onCourt(swapped)).toContain(into);
     expect(onCourt(swapped)).not.toContain(out);
-    expect(swapped.subbedOut.map((s) => s.playerId)).toEqual([out]);
+    expect(swapped.subbedOut).toEqual([]);
     expect(swapped.events.at(-1)).toEqual({ kind: 'swap-now', segment: 0, out, in: into });
 
     const after = nextSegment(swapped);
-    expect(ids(after.played[0])).toContain(out);
+    expect(after.played[0]).toHaveLength(5);
+    expect(ids(after.played[0])).not.toContain(out);
     expect(ids(after.played[0])).toContain(into);
     expect(after.subbedOut).toEqual([]);
-    const time = new Map(gameStats(after).map((t) => [t.playerId, t.played]));
-    expect(time.get(out)).toBe(1);
-    expect(time.get(into)).toBe(1);
+    const stats = new Map(gameStats(after).map((t) => [t.playerId, t]));
+    expect(stats.get(out)).toMatchObject({ played: 0, sat: 1 });
+    expect(stats.get(into)).toMatchObject({ played: 1, sat: 0 });
+  });
+
+  it('credits only the last player on the court after multiple swaps in the same segment', () => {
+    const game = liveGame();
+    const out = game.plan[0]!.find((s) => s.positionId === 'F')!.playerId;
+    const bench = benchFor(game, 0);
+    const first = bench[0]!;
+    const second = bench[1]!;
+    const once = unwrap(swapNow(game, team, roster, out, first)).game;
+    const twice = unwrap(swapNow(once, team, roster, first, second)).game;
+    const after = nextSegment(twice);
+    expect(after.played[0]).toHaveLength(5);
+    expect(ids(after.played[0])).toContain(second);
+    expect(ids(after.played[0])).not.toContain(out);
+    expect(ids(after.played[0])).not.toContain(first);
+  });
+
+  it('warns when shifting segment credit breaks equal playing time', () => {
+    const game = liveGame();
+    const out = game.plan[0]!.find((s) => s.positionId === 'F')!.playerId;
+    const into = benchFor(game, 0).find((id) => roster.find((p) => p.id === id)!.skills.F)!;
+    const result = unwrap(swapNow(game, team, roster, out, into));
+    expect(result.warnings).toContainEqual({ kind: 'rule', warning: expect.objectContaining({ kind: 'equal-time' }) });
+  });
+
+  it('marks an injured on-court player out from the current segment so it does not count as sat', () => {
+    const game = liveGame();
+    const out = game.plan[0]!.find((s) => s.positionId === 'C')!.playerId;
+    const into = benchFor(game, 0).find((id) => roster.find((p) => p.id === id)!.skills.C)!;
+    const result = unwrap(swapNow(game, team, roster, out, into, { thenOut: true }));
+    expect(result.game.statuses[out]).toEqual({ kind: 'out', from: 0 });
+    expect(result.game.events.map((e) => e.kind)).toEqual(['swap-now', 'status']);
+    // No false equal-time warning about the injured player who is now out for the game.
+    expect(result.warnings).toEqual([]);
+
+    const after = nextSegment(result.game);
+    const stats = new Map(gameStats(after).map((t) => [t.playerId, t]));
+    expect(stats.get(out)).toMatchObject({ played: 0, sat: 0 });
+    expect(stats.get(into)).toMatchObject({ played: 1, sat: 0 });
   });
 
   it('allows a swap that leaves a required position uncovered, with a warning', () => {
@@ -140,7 +180,7 @@ describe('swapNow', () => {
     const otherCenter = benchFor(game, 0).find((id) => roster.find((p) => p.id === id)!.skills.C);
     if (!otherCenter) return;
     const result = unwrap(swapNow(game, team, roster, center, otherCenter));
-    expect(result.warnings).toEqual([]);
+    expect(result.warnings.filter((w) => w.kind === 'uncovered')).toEqual([]);
     expect(result.game.plan[0]!.find((s) => s.playerId === otherCenter)!.positionId).toBe('C');
   });
 
@@ -161,24 +201,29 @@ describe('swapNow', () => {
     expect(swapNow({ ...game, status: 'planned' }, team, roster, starter, bench[0]!).ok).toBe(false);
   });
 
-  it('lets a player subbed out come back in the same segment', () => {
+  it('lets a player subbed out come back in the same segment and keeps credit on them', () => {
     const game = liveGame();
     const out = game.plan[0]!.find((s) => s.positionId === 'F')!.playerId;
     const into = benchFor(game, 0).find((id) => roster.find((p) => p.id === id)!.skills.F)!;
     const once = unwrap(swapNow(game, team, roster, out, into)).game;
     const back = unwrap(swapNow(once, team, roster, into, out)).game;
     expect(onCourt(back)).toContain(out);
-    expect(back.subbedOut.map((s) => s.playerId)).toEqual([into]);
+    expect(back.subbedOut).toEqual([]);
+    const after = nextSegment(back);
+    expect(ids(after.played[0])).toContain(out);
+    expect(ids(after.played[0])).not.toContain(into);
   });
 
-  it('keeps mid-segment credit through Undo', () => {
+  it('keeps the swapped lineup through Next and Undo without double-crediting', () => {
     const game = liveGame();
     const out = game.plan[0]!.find((s) => s.positionId === 'F')!.playerId;
     const into = benchFor(game, 0).find((id) => roster.find((p) => p.id === id)!.skills.F)!;
     const swapped = unwrap(swapNow(game, team, roster, out, into)).game;
     const undone = undoSegment(nextSegment(swapped));
     expect(undone.current).toBe(0);
-    expect(undone.subbedOut.map((s) => s.playerId)).toEqual([out]);
+    expect(undone.subbedOut).toEqual([]);
+    expect(onCourt(undone)).toContain(into);
+    expect(onCourt(undone)).not.toContain(out);
   });
 });
 
@@ -342,7 +387,7 @@ describe('status and re-planning', () => {
 });
 
 describe('Undo for game-day changes (C2)', () => {
-  it('takes back a sub out now, including both players’ credit', () => {
+  it('takes back a sub out now, restoring the original lineup', () => {
     const game = nextSegment(liveGame());
     const out = game.plan[1]!.find((s) => s.positionId === 'F')!.playerId;
     const into = benchFor(game, 1).find((id) => roster.find((p) => p.id === id)!.skills.F)!;

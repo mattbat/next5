@@ -84,12 +84,13 @@ export interface Game extends Record {
   /** Index of the segment on the court while live. */
   current: number;
   /**
-   * What was actually on the court, one lineup per segment played (S1). A
-   * segment with a mid-segment swap lists both players, so it can have more
-   * than 5 entries: everyone who played part of it gets credit.
+   * What was actually on the court, one lineup per segment played (S1). Only
+   * the 5 players on the court when Next or End game is tapped get credit for
+   * the segment (D4); older games recorded before that change may have more
+   * than 5 entries in a segment.
    */
   played: Lineup[];
-  /** Players subbed out partway through the current segment (D4). */
+  /** Legacy field from when mid-segment subs credited both players; kept empty for schema and backup compatibility. */
   subbedOut: Slot[];
   /** Availability changes made during the game, by player (D5). */
   statuses: Partial<{ [playerId: PlayerId]: PlayerStatus }>;
