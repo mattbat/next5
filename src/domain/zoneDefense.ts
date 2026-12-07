@@ -12,6 +12,9 @@ import { clamp, clampPoint, defaultDefensePositions, roundCoord } from './playCa
 
 export type BallPresetId = 'l-corner' | 'l-wing' | 'top' | 'r-wing' | 'r-corner';
 
+/** Includes interior court anchors used when dragging the ball into the middle or paint. */
+export type BallAnchorId = BallPresetId | 'high-post' | 'paint';
+
 export interface BallPreset {
   id: BallPresetId;
   label: string;
@@ -25,6 +28,17 @@ export const BALL_PRESETS: readonly BallPreset[] = [
   { id: 'top', label: 'Top', point: { x: 50, y: 78 } },
   { id: 'r-wing', label: 'R Wing', point: { x: 92, y: 50 } },
   { id: 'r-corner', label: 'R Corner', point: { x: 94, y: 18 } },
+];
+
+/** Interior anchors for smooth collapse when the ball enters the middle or penetrates near the rim. */
+export const INTERIOR_BALL_ANCHORS: readonly { id: 'high-post' | 'paint'; point: CourtPoint }[] = [
+  { id: 'high-post', point: { x: 50, y: 48 } },
+  { id: 'paint', point: { x: 50, y: 33 } },
+];
+
+const ALL_BALL_ANCHORS: readonly { id: BallAnchorId; point: CourtPoint }[] = [
+  ...BALL_PRESETS,
+  ...INTERIOR_BALL_ANCHORS,
 ];
 
 export const DEFAULT_BALL_POINT: CourtPoint = BALL_PRESETS.find((p) => p.id === 'top')!.point;
@@ -63,8 +77,8 @@ export interface ZoneSlotSpec {
   isSpy?: boolean;
   /** Control polygon vertices for the organic rounded zone shape (empty for spy). */
   vertices: readonly CourtPoint[];
-  /** Player movement deltas at each ball preset (top is always 0, 0). */
-  shifts: Record<BallPresetId, ZoneShift>;
+  /** Player movement deltas at each ball anchor (top is always 0, 0). */
+  shifts: Record<BallAnchorId, ZoneShift>;
 }
 
 function mirrorPoint(p: CourtPoint): CourtPoint {
@@ -76,7 +90,7 @@ function mirrorVertices(vertices: readonly CourtPoint[]): CourtPoint[] {
   return [...vertices].reverse().map(mirrorPoint);
 }
 
-function mirrorShifts(shifts: Record<BallPresetId, ZoneShift>): Record<BallPresetId, ZoneShift> {
+function mirrorShifts(shifts: Record<BallAnchorId, ZoneShift>): Record<BallAnchorId, ZoneShift> {
   const flip = (s: ZoneShift): ZoneShift => ({ dx: -s.dx, dy: s.dy });
   return {
     'l-corner': flip(shifts['r-corner']),
@@ -84,6 +98,8 @@ function mirrorShifts(shifts: Record<BallPresetId, ZoneShift>): Record<BallPrese
     top: { dx: 0, dy: 0 },
     'r-wing': flip(shifts['l-wing']),
     'r-corner': flip(shifts['l-corner']),
+    'high-post': flip(shifts['high-post']),
+    paint: flip(shifts.paint),
   };
 }
 
@@ -108,20 +124,24 @@ const Z23_LOW_LEFT_VERTS: readonly CourtPoint[] = [
   { x: 3, y: 27 },
 ];
 
-const Z23_TOP_LEFT_SHIFTS: Record<BallPresetId, ZoneShift> = {
+const Z23_TOP_LEFT_SHIFTS: Record<BallAnchorId, ZoneShift> = {
   'l-corner': { dx: -10, dy: -9 },
   'l-wing': { dx: -14, dy: -6 },
   top: ZERO_SHIFT,
   'r-wing': { dx: 15, dy: -4 },
   'r-corner': { dx: 16, dy: -9 },
+  'high-post': { dx: 5, dy: -3 },
+  paint: { dx: 4, dy: -8 },
 };
 
-const Z23_LOW_LEFT_SHIFTS: Record<BallPresetId, ZoneShift> = {
+const Z23_LOW_LEFT_SHIFTS: Record<BallAnchorId, ZoneShift> = {
   'l-corner': { dx: -10, dy: -5 },
   'l-wing': { dx: -6, dy: 1 },
   top: ZERO_SHIFT,
   'r-wing': { dx: 14, dy: -1 },
   'r-corner': { dx: 17, dy: -3 },
+  'high-post': { dx: 4, dy: 1 },
+  paint: { dx: 6, dy: -2 },
 };
 
 const ZONES_2_3: readonly ZoneSlotSpec[] = [
@@ -161,6 +181,8 @@ const ZONES_2_3: readonly ZoneSlotSpec[] = [
       top: ZERO_SHIFT,
       'r-wing': { dx: 9, dy: -1 },
       'r-corner': { dx: 14, dy: -5 },
+      'high-post': { dx: 0, dy: 5 },
+      paint: { dx: 0, dy: -7 },
     },
   },
   {
@@ -200,20 +222,24 @@ const Z32_LOW_LEFT_VERTS: readonly CourtPoint[] = [
   { x: 8, y: 23 },
 ];
 
-const Z32_WING_LEFT_SHIFTS: Record<BallPresetId, ZoneShift> = {
+const Z32_WING_LEFT_SHIFTS: Record<BallAnchorId, ZoneShift> = {
   'l-corner': { dx: 0, dy: -7 },
   'l-wing': { dx: -3, dy: 0 },
   top: ZERO_SHIFT,
   'r-wing': { dx: 16, dy: -2 },
   'r-corner': { dx: 18, dy: -12 },
+  'high-post': { dx: 7, dy: -2 },
+  paint: { dx: 9, dy: -6 },
 };
 
-const Z32_LOW_LEFT_SHIFTS: Record<BallPresetId, ZoneShift> = {
+const Z32_LOW_LEFT_SHIFTS: Record<BallAnchorId, ZoneShift> = {
   'l-corner': { dx: -16, dy: -2 },
   'l-wing': { dx: -6, dy: 0 },
   top: ZERO_SHIFT,
   'r-wing': { dx: 13, dy: 0 },
   'r-corner': { dx: 20, dy: -2 },
+  'high-post': { dx: 3, dy: 1 },
+  paint: { dx: 4, dy: -2 },
 };
 
 const ZONES_3_2: readonly ZoneSlotSpec[] = [
@@ -236,6 +262,8 @@ const ZONES_3_2: readonly ZoneSlotSpec[] = [
       top: ZERO_SHIFT,
       'r-wing': { dx: 12, dy: -6 },
       'r-corner': { dx: 8, dy: -12 },
+      'high-post': { dx: 0, dy: -21 },
+      paint: { dx: 0, dy: -20 },
     },
   },
   {
@@ -291,20 +319,24 @@ const BOX1_LOW_LEFT_VERTS: readonly CourtPoint[] = [
   { x: 4, y: 26 },
 ];
 
-const BOX1_ELBOW_LEFT_SHIFTS: Record<BallPresetId, ZoneShift> = {
+const BOX1_ELBOW_LEFT_SHIFTS: Record<BallAnchorId, ZoneShift> = {
   'l-corner': { dx: -11, dy: -5 },
   'l-wing': { dx: -15, dy: 2 },
   top: ZERO_SHIFT,
   'r-wing': { dx: 14, dy: 0 },
   'r-corner': { dx: 15, dy: -3 },
+  'high-post': { dx: 4, dy: -4 },
+  paint: { dx: 4, dy: -7 },
 };
 
-const BOX1_LOW_LEFT_SHIFTS: Record<BallPresetId, ZoneShift> = {
+const BOX1_LOW_LEFT_SHIFTS: Record<BallAnchorId, ZoneShift> = {
   'l-corner': { dx: -17, dy: 0 },
   'l-wing': { dx: -9, dy: 1 },
   top: ZERO_SHIFT,
   'r-wing': { dx: 14, dy: 1 },
   'r-corner': { dx: 19, dy: 0 },
+  'high-post': { dx: 3, dy: 1 },
+  paint: { dx: 4, dy: -1 },
 };
 
 const ZONES_BOX_1: readonly ZoneSlotSpec[] = [
@@ -321,6 +353,8 @@ const ZONES_BOX_1: readonly ZoneSlotSpec[] = [
       top: ZERO_SHIFT,
       'r-wing': ZERO_SHIFT,
       'r-corner': ZERO_SHIFT,
+      'high-post': ZERO_SHIFT,
+      paint: ZERO_SHIFT,
     },
   },
   {
@@ -377,9 +411,9 @@ export function activeBallPreset(ball: CourtPoint): BallPresetId | null {
 }
 
 /**
- * Computes smooth inverse-distance interpolation weights across the 5 ball
- * presets for any arbitrary ball coordinate on the court.
- * Guarantees exact preset shifts when `ball` matches a preset point and smooth
+ * Computes smooth inverse-distance interpolation weights across the perimeter
+ * presets and interior middle/paint anchors for any arbitrary ball coordinate.
+ * Guarantees exact anchor shifts when `ball` matches an anchor point and smooth
  * left/right symmetry along x = 50.
  */
 export function interpolateSlotShift(slot: ZoneSlotSpec, ball: CourtPoint): ZoneShift {
@@ -389,15 +423,15 @@ export function interpolateSlotShift(slot: ZoneSlotSpec, ball: CourtPoint): Zone
   let dx = 0;
   let dy = 0;
 
-  for (const preset of BALL_PRESETS) {
-    const dist = Math.hypot(ball.x - preset.point.x, ball.y - preset.point.y);
+  for (const anchor of ALL_BALL_ANCHORS) {
+    const dist = Math.hypot(ball.x - anchor.point.x, ball.y - anchor.point.y);
     if (dist < 0.05) {
-      return slot.shifts[preset.id];
+      return slot.shifts[anchor.id];
     }
     const w = 1 / Math.pow(dist, 2.6);
     weightSum += w;
-    dx += w * slot.shifts[preset.id].dx;
-    dy += w * slot.shifts[preset.id].dy;
+    dx += w * slot.shifts[anchor.id].dx;
+    dy += w * slot.shifts[anchor.id].dy;
   }
 
   return {

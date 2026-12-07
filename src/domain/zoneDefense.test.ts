@@ -6,6 +6,7 @@ import {
   BALL_BOUNDS,
   BALL_PRESETS,
   DEFAULT_BALL_POINT,
+  INTERIOR_BALL_ANCHORS,
   ZONE_SHIFT_RATIO,
   activeBallPreset,
   assignPlayersToZoneSlots,
@@ -181,5 +182,60 @@ describe('zoneDefense', () => {
       expect(path.includes(' Q ')).toBe(true);
       expect(path.endsWith(' Z')).toBe(true);
     }
+  });
+
+  it('collapses zones on middle entry and stops rim penetration across 2-3, 3-2, and Box & 1', () => {
+    const highPost = INTERIOR_BALL_ANCHORS.find((a) => a.id === 'high-post')!.point;
+    const paint = INTERIOR_BALL_ANCHORS.find((a) => a.id === 'paint')!.point;
+
+    // 2-3: top two guards pinch inward to deny the middle; center steps up toward high post.
+    const base23 = defaultDefensePositions(lineup, '2-3');
+    const mid23 = computeZoneDefense(lineup, base23, '2-3', highPost);
+    const role23 = new Map(Object.entries(mid23.playerRoles).map(([id, r]) => [r.slotId, id]));
+    const tl23 = role23.get('top-left')!;
+    const tr23 = role23.get('top-right')!;
+    const c23 = role23.get('center')!;
+    expect(mid23.shiftedPositions[tl23]!.x).toBeGreaterThan(base23[tl23]!.x);
+    expect(mid23.shiftedPositions[tr23]!.x).toBeLessThan(base23[tr23]!.x);
+    expect(mid23.shiftedPositions[c23]!.y).toBeGreaterThan(base23[c23]!.y);
+
+    // 2-3 rim penetration: middle low defender drops between ball and rim to stop the drive while wings collapse.
+    const paint23 = computeZoneDefense(lineup, base23, '2-3', paint);
+    const ll23 = role23.get('low-left')!;
+    const lr23 = role23.get('low-right')!;
+    expect(paint23.shiftedPositions[c23]!.x).toBe(50);
+    expect(paint23.shiftedPositions[c23]!.y).toBeLessThan(paint.y);
+    expect(paint23.shiftedPositions[ll23]!.x).toBeGreaterThan(base23[ll23]!.x);
+    expect(paint23.shiftedPositions[lr23]!.x).toBeLessThan(base23[lr23]!.x);
+
+    // 3-2 middle entry: top middle defender steps in front of the ball to stop it while wings pinch in.
+    const base32 = defaultDefensePositions(lineup, '3-2');
+    const mid32 = computeZoneDefense(lineup, base32, '3-2', highPost);
+    const role32 = new Map(Object.entries(mid32.playerRoles).map(([id, r]) => [r.slotId, id]));
+    const top32 = role32.get('top-mid')!;
+    const wl32 = role32.get('wing-left')!;
+    const wr32 = role32.get('wing-right')!;
+    expect(mid32.shiftedPositions[top32]!.x).toBe(50);
+    expect(mid32.shiftedPositions[top32]!.y).toBeLessThan(highPost.y);
+    expect(mid32.shiftedPositions[wl32]!.x).toBeGreaterThan(base32[wl32]!.x);
+    expect(mid32.shiftedPositions[wr32]!.x).toBeLessThan(base32[wr32]!.x);
+
+    // Box & 1 middle & rim penetration: all 4 box defenders collapse inward while spy stays put.
+    const baseBox = defaultDefensePositions(lineup, 'box-1');
+    const midBox = computeZoneDefense(lineup, baseBox, 'box-1', highPost);
+    const roleBox = new Map(Object.entries(midBox.playerRoles).map(([id, r]) => [r.slotId, id]));
+    expect(midBox.shiftedPositions[roleBox.get('spy')!]).toEqual(baseBox[roleBox.get('spy')!]);
+    expect(midBox.shiftedPositions[roleBox.get('elbow-left')!]!.x).toBeGreaterThan(
+      baseBox[roleBox.get('elbow-left')!]!.x,
+    );
+    expect(midBox.shiftedPositions[roleBox.get('elbow-right')!]!.x).toBeLessThan(
+      baseBox[roleBox.get('elbow-right')!]!.x,
+    );
+    expect(midBox.shiftedPositions[roleBox.get('low-left')!]!.x).toBeGreaterThan(
+      baseBox[roleBox.get('low-left')!]!.x,
+    );
+    expect(midBox.shiftedPositions[roleBox.get('low-right')!]!.x).toBeLessThan(
+      baseBox[roleBox.get('low-right')!]!.x,
+    );
   });
 });
