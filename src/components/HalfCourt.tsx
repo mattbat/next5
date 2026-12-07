@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useId, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
 import type { CourtPoint, Player, Position, StackSide } from '../data/types';
 import {
   COURT,
@@ -8,6 +8,11 @@ import {
   type StackMove,
   type StackPlan,
 } from '../domain/playCards';
+import {
+  clampBallPoint,
+  smoothClosedPath,
+  type ZoneDefenseState,
+} from '../domain/zoneDefense';
 import type { Lineup, PlayerId } from '../engine';
 
 interface HalfCourtProps {
@@ -23,7 +28,10 @@ interface HalfCourtProps {
   stackPlan?: StackPlan;
   showAnnotations?: boolean;
   animStage?: 0 | 1 | 2 | 3 | 4 | 'all';
-  onDragStart?: () => void;
+  /** Defense card extras: semi-transparent zone overlays and draggable ball. */
+  zoneDefense?: ZoneDefenseState;
+  onMoveBall?: (point: CourtPoint) => void;
+  onDragStart?: (playerId: PlayerId) => void;
   onMove: (playerId: PlayerId, point: CourtPoint) => void;
 }
 
@@ -69,23 +77,33 @@ export function HalfCourt({
   stackPlan,
   showAnnotations = false,
   animStage = 0,
+  zoneDefense,
+  onMoveBall,
   onDragStart,
   onMove,
 }: HalfCourtProps) {
   const stageRef = useRef<HTMLDivElement>(null);
   const markerId = useId();
   const [dragging, setDragging] = useState<{ playerId: PlayerId; point: CourtPoint } | null>(null);
-  const draggingRef = useRef<{ playerId: PlayerId; point: CourtPoint } | null>(null);
+  const draggingRef = useRef<{ playerId: PlayerId; point: CourtPoint; moved: boolean } | null>(null);
+  const [draggingBall, setDraggingBall] = useState(false);
+  const draggingBallRef = useRef(false);
 
   const shortPos = (positionId: string | null) =>
     positionId === null ? '' : (positions.find((p) => p.id === positionId)?.short ?? positionId);
 
-  const pointFromPointer = (clientX: number, clientY: number): CourtPoint | null => {
+  const rawPointFromPointer = (clientX: number, clientY: number): CourtPoint | null => {
     const rect = stageRef.current?.getBoundingClientRect();
     if (!rect || rect.width === 0 || rect.height === 0) return null;
-    const x = ((clientX - rect.left) / rect.width) * 100;
-    const y = ((clientY - rect.top) / rect.height) * 100;
-    return clampPoint({ x, y }, allowBaseline);
+    return {
+      x: ((clientX - rect.left) / rect.width) * 100,
+      y: ((clientY - rect.top) / rect.height) * 100,
+    };
+  };
+
+  const pointFromPointer = (clientX: number, clientY: number): CourtPoint | null => {
+    const raw = rawPointFromPointer(clientX, clientY);
+    return raw ? clampPoint(raw, allowBaseline) : null;
   };
 
   const handlePointerDown = (playerId: PlayerId) => (e: PointerEvent<HTMLButtonElement>) => {
@@ -93,11 +111,11 @@ export function HalfCourt({
     if (readOnly || (e.pointerType === 'mouse' && e.button !== 0)) return;
     e.preventDefault();
     e.currentTarget.setPointerCapture?.(e.pointerId);
-    onDragStart?.();
+    onDragStart?.(playerId);
     const start = coords[playerId] ?? { x: 50, y: 50 };
-    const next = { playerId, point: start };
+    const next = { playerId, point: start, moved: false };
     draggingRef.current = next;
-    setDragging(next);
+    setDragging({ playerId, point: start });
   };
 
   const handlePointerMove = (playerId: PlayerId) => (e: PointerEvent<HTMLButtonElement>) => {
@@ -105,9 +123,9 @@ export function HalfCourt({
     e.stopPropagation();
     const point = pointFromPointer(e.clientX, e.clientY);
     if (!point) return;
-    const next = { playerId, point };
+    const next = { playerId, point, moved: true };
     draggingRef.current = next;
-    setDragging(next);
+    setDragging({ playerId, point });
   };
 
   const finishDrag = (playerId: PlayerId, commit: boolean) => {
@@ -115,7 +133,7 @@ export function HalfCourt({
     if (!active || active.playerId !== playerId) return;
     draggingRef.current = null;
     setDragging(null);
-    if (commit) onMove(playerId, active.point);
+    if (commit && active.moved) onMove(playerId, active.point);
   };
 
   const handleKeyDown = (playerId: PlayerId) => (e: KeyboardEvent<HTMLButtonElement>) => {
@@ -130,9 +148,48 @@ export function HalfCourt({
     else return;
     e.preventDefault();
     e.stopPropagation();
-    onDragStart?.();
+    onDragStart?.(playerId);
     const cur = coords[playerId] ?? { x: 50, y: 50 };
     onMove(playerId, clampPoint({ x: cur.x + dx, y: cur.y + dy }, allowBaseline));
+  };
+
+  // Draggable basketball handlers (ephemeral huddle demo; works even in readOnly mode)
+  const handleBallPointerDown = (e: PointerEvent<HTMLButtonElement>) => {
+    e.stopPropagation();
+    if (!onMoveBall || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    e.preventDefault();
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    draggingBallRef.current = true;
+    setDraggingBall(true);
+  };
+
+  const handleBallPointerMove = (e: PointerEvent<HTMLButtonElement>) => {
+    if (!draggingBallRef.current || !onMoveBall) return;
+    e.stopPropagation();
+    const raw = rawPointFromPointer(e.clientX, e.clientY);
+    if (!raw) return;
+    onMoveBall(clampBallPoint(raw));
+  };
+
+  const finishBallDrag = () => {
+    if (!draggingBallRef.current) return;
+    draggingBallRef.current = false;
+    setDraggingBall(false);
+  };
+
+  const handleBallKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
+    if (!onMoveBall || !zoneDefense) return;
+    const step = e.shiftKey ? 6 : 3;
+    let dx = 0;
+    let dy = 0;
+    if (e.key === 'ArrowLeft') dx = -step;
+    else if (e.key === 'ArrowRight') dx = step;
+    else if (e.key === 'ArrowUp') dy = -step;
+    else if (e.key === 'ArrowDown') dy = step;
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
+    onMoveBall(clampBallPoint({ x: zoneDefense.ball.x + dx, y: zoneDefense.ball.y + dy }));
   };
 
   const stepByPlayer = new Map<PlayerId, StackMove>();
@@ -147,9 +204,18 @@ export function HalfCourt({
       ref={stageRef}
       className={`court-stage ${isSideline ? 'sideline-stack' : ''}`}
       data-animating={animStage !== 0 ? 'true' : undefined}
+      data-ball-dragging={draggingBall ? 'true' : undefined}
     >
       <svg className="court-svg" viewBox={`0 0 100 ${VIEW_H}`} aria-hidden="true">
         <defs>
+          <clipPath id={`${markerId}-floor-clip`}>
+            <rect
+              x={COURT.leftSidelineX}
+              y={sy(COURT.baselineY)}
+              width={COURT.rightSidelineX - COURT.leftSidelineX}
+              height={sy(COURT.halfCourtY - COURT.baselineY)}
+            />
+          </clipPath>
           <marker
             id={`${markerId}-arrow`}
             viewBox="0 0 10 10"
@@ -194,6 +260,26 @@ export function HalfCourt({
           height={sy(COURT.freeThrowY - COURT.baselineY)}
           className="court-paint"
         />
+
+        {/* Zone defense shaded areas (clipped to the floor, rendered below court lines) */}
+        {zoneDefense && (
+          <g className="court-zones" clipPath={`url(#${markerId}-floor-clip)`}>
+            {zoneDefense.areas.map((area) => {
+              const tx = area.zoneShift.dx;
+              const ty = sy(area.zoneShift.dy);
+              return (
+                <path
+                  key={`${zoneDefense.formation}-${area.slotId}`}
+                  d={smoothClosedPath(area.vertices, sy)}
+                  className={`court-zone-area zone-color-${area.colorIndex}`}
+                  data-testid={`zone-area-${area.slotId}`}
+                  data-zone-shift={`${area.zoneShift.dx},${area.zoneShift.dy}`}
+                  style={{ transform: `translate(${tx}px, ${ty}px)` }}
+                />
+              );
+            })}
+          </g>
+        )}
 
         {/* Free-throw circle: solid bottom half, dashed top half */}
         <path
@@ -320,15 +406,24 @@ export function HalfCourt({
         const isActiveMover =
           move !== undefined &&
           (animStage === 'all' || (typeof animStage === 'number' && animStage === move.step));
+        const zoneRole = zoneDefense?.playerRoles[slot.playerId];
+        const isSpy = Boolean(zoneRole?.isSpy);
+        const hasZone = Boolean(zoneRole && !zoneRole.isSpy);
+        const tokenStyle: CSSProperties & { '--zone-color'?: string } = {
+          left: `${point.x}%`,
+          top: `${point.y}%`,
+          ...(hasZone && zoneRole ? { '--zone-color': `var(--zone-${zoneRole.colorIndex})` } : {}),
+        };
 
         return (
           <button
             key={slot.playerId}
             type="button"
             data-player-token={slot.playerId}
-            className={`player-token ${isDragging ? 'dragging' : ''} ${isInbounder ? 'inbounder' : ''} ${isActiveMover ? 'moving' : ''}`}
-            style={{ left: `${point.x}%`, top: `${point.y}%` }}
-            aria-label={`${name}${number ? ` #${number}` : ''}${pos ? `, ${pos}` : ''}${isInbounder ? ', inbounder' : ''}${move ? `, stack position ${move.step}` : ''}. Drag to move.`}
+            data-zone-role={zoneRole?.slotId}
+            className={`player-token ${isDragging ? 'dragging' : ''} ${isInbounder ? 'inbounder' : ''} ${isActiveMover ? 'moving' : ''} ${hasZone ? 'has-zone' : ''} ${isSpy ? 'is-spy' : ''}`}
+            style={tokenStyle}
+            aria-label={`${name}${number ? ` #${number}` : ''}${pos ? `, ${pos}` : ''}${isInbounder ? ', inbounder' : ''}${move ? `, stack position ${move.step}` : ''}${zoneRole ? `, ${zoneRole.label}` : ''}. Drag to move.`}
             onPointerDown={handlePointerDown(slot.playerId)}
             onPointerMove={handlePointerMove(slot.playerId)}
             onPointerUp={(e) => {
@@ -349,11 +444,42 @@ export function HalfCourt({
                   🏀
                 </span>
               )}
+              {isSpy && (
+                <span className="token-spy" aria-hidden="true" title="Man-to-man spy">
+                  SPY
+                </span>
+              )}
             </span>
             <span className="token-name">{name}</span>
           </button>
         );
       })}
+
+      {/* Draggable basketball for zone-defense ball shifting */}
+      {zoneDefense && onMoveBall && (
+        <button
+          type="button"
+          data-ball-token="true"
+          className={`ball-token ${draggingBall ? 'dragging' : ''}`}
+          style={{ left: `${zoneDefense.ball.x}%`, top: `${zoneDefense.ball.y}%` }}
+          aria-label="Basketball. Drag to shift the zone defense."
+          onPointerDown={handleBallPointerDown}
+          onPointerMove={handleBallPointerMove}
+          onPointerUp={(e) => {
+            e.stopPropagation();
+            finishBallDrag();
+          }}
+          onPointerCancel={(e) => {
+            e.stopPropagation();
+            finishBallDrag();
+          }}
+          onKeyDown={handleBallKeyDown}
+        >
+          <span className="ball-disc" aria-hidden="true">
+            🏀
+          </span>
+        </button>
+      )}
     </div>
   );
 }

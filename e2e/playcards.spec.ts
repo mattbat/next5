@@ -19,11 +19,40 @@ test.describe('Play cards on iPhone', () => {
     await expect(dialog.getByRole('heading', { name: 'Offense' })).toBeVisible();
     await expect(dialog.locator('[data-player-token]')).toHaveCount(5);
 
-    // Move to Defense, switch to Box & 1, then Reset stays on Box & 1
+    // Move to Defense: zones default to off, toggle on/off, test ball presets, then switch to Box & 1
     await dialog.getByRole('button', { name: 'Next ›' }).click();
     await expect(dialog.getByRole('heading', { name: 'Defense' })).toBeVisible();
+    await expect(dialog.locator('[data-testid^="zone-area-"]')).toHaveCount(0);
+    await expect(dialog.locator('[data-ball-token]')).toHaveCount(0);
+
+    await dialog.getByRole('button', { name: 'Zones: Off' }).click();
+    await expect(dialog.locator('[data-testid^="zone-area-"]')).toHaveCount(5);
+    await expect(dialog.locator('[data-ball-token]')).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Top', exact: true })).toHaveAttribute('aria-pressed', 'true');
+
+    // Tap L Corner and check that the center shifts left and there is no horizontal page overflow
+    const centerToken = dialog.locator('[data-zone-role="center"]');
+    const centerBefore = await centerToken.evaluate((el) => parseFloat((el as HTMLElement).style.left));
+    await dialog.getByRole('button', { name: 'L Corner', exact: true }).click();
+    await expect(dialog.getByRole('button', { name: 'L Corner', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    const centerAfter = await centerToken.evaluate((el) => parseFloat((el as HTMLElement).style.left));
+    expect(centerAfter).toBeLessThan(centerBefore);
+    const hasOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+    expect(hasOverflow).toBe(false);
+
+    // Switch to Box & 1: 4 box zones + 1 stationary spy
     await dialog.getByRole('radio', { name: 'Box & 1' }).click();
     await expect(dialog.getByRole('radio', { name: 'Box & 1' })).toBeChecked();
+    await expect(dialog.locator('[data-testid^="zone-area-"]')).toHaveCount(4);
+    const spyToken = dialog.locator('[data-zone-role="spy"]');
+    await expect(spyToken).toBeVisible();
+    const spyBefore = await spyToken.evaluate((el) => (el as HTMLElement).style.left);
+    await dialog.getByRole('button', { name: 'R Corner', exact: true }).click();
+    const spyAfter = await spyToken.evaluate((el) => (el as HTMLElement).style.left);
+    expect(spyAfter).toBe(spyBefore);
+
+    await dialog.getByRole('button', { name: 'Zones: On' }).click();
+    await expect(dialog.locator('[data-testid^="zone-area-"]')).toHaveCount(0);
 
     // Move to Inbounding Stack: arrows default to off, toggle on/off, left/right side, and step animation
     await dialog.getByRole('button', { name: 'Next ›' }).click();
@@ -133,14 +162,23 @@ test.describe('Play cards on iPhone', () => {
     await expect(dialog.getByRole('button', { name: 'Players' })).toBeVisible();
     await expect(dialog.getByText('Center')).toHaveCount(2);
 
-    // Verify court size stays fixed across Offense, Defense, and all Stack options (including sideline & Step 1->4).
+    // Verify court size stays fixed across Offense, Defense (Zones Off & On), and all Stack options.
     const court = dialog.locator('.court-stage');
     const offenseBox = await court.boundingBox();
     expect(offenseBox).not.toBeNull();
     await dialog.getByRole('tab', { name: 'Defense' }).click();
-    const defenseBox = await court.boundingBox();
-    expect(Math.round(defenseBox!.width)).toBe(Math.round(offenseBox!.width));
-    expect(Math.round(defenseBox!.height)).toBe(Math.round(offenseBox!.height));
+    for (const action of [
+      () => Promise.resolve(),
+      () => dialog.getByRole('button', { name: 'Zones: Off' }).click(),
+      () => dialog.getByRole('button', { name: 'L Corner', exact: true }).click(),
+      () => dialog.getByRole('radio', { name: 'Box & 1' }).click(),
+      () => dialog.getByRole('button', { name: 'Zones: On' }).click(),
+    ]) {
+      await action();
+      const box = await court.boundingBox();
+      expect(Math.round(box!.width)).toBe(Math.round(offenseBox!.width));
+      expect(Math.round(box!.height)).toBe(Math.round(offenseBox!.height));
+    }
 
     await dialog.getByRole('tab', { name: 'Inbounding Stack' }).click();
     for (const action of [

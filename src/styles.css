@@ -2771,6 +2771,14 @@ textarea:focus {
   --court-line-strong: rgba(244, 246, 251, 0.78);
   --court-arrow: #38bdf8;
   --court-arrow-active: #ff7a1a;
+  --zone-0: #38bdf8;
+  --zone-1: #34d399;
+  --zone-2: #fbbf24;
+  --zone-3: #a78bfa;
+  --zone-4: #fb7185;
+  --zone-fill-opacity: 0.2;
+  --zone-stroke-opacity: 0.52;
+  --zone-spy: #f8fafc;
   position: fixed;
   inset: 0;
   z-index: 60;
@@ -2801,6 +2809,14 @@ textarea:focus {
   --court-line-strong: rgba(15, 23, 42, 0.8);
   --court-arrow: #0284c7;
   --court-arrow-active: #c2410c;
+  --zone-0: #0284c7;
+  --zone-1: #059669;
+  --zone-2: #d97706;
+  --zone-3: #7c3aed;
+  --zone-4: #e11d48;
+  --zone-fill-opacity: 0.19;
+  --zone-stroke-opacity: 0.6;
+  --zone-spy: #0f172a;
 }
 
 .play-cards-head {
@@ -2920,6 +2936,32 @@ textarea:focus {
   opacity: 0.82;
 }
 
+.zone-ball-bar {
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+
+.ball-bar-label {
+  font-size: 15px;
+  line-height: 1;
+  flex: none;
+}
+
+.play-pills.ball-pills {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.play-pills.ball-pills button {
+  min-height: 30px;
+  padding: 0 4px;
+  font-size: 12px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .play-cards-body {
   flex: 1 1 auto;
   min-height: 0;
@@ -2979,6 +3021,44 @@ textarea:focus {
 
 .court-paint {
   fill: var(--court-paint);
+}
+
+.court-zone-area {
+  fill-opacity: var(--zone-fill-opacity);
+  stroke-opacity: var(--zone-stroke-opacity);
+  stroke-width: 0.6;
+  stroke-linejoin: round;
+  transition: transform 380ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.court-stage[data-ball-dragging='true'] .court-zone-area,
+.court-stage[data-ball-dragging='true'] .player-token {
+  transition: none;
+}
+
+.court-zone-area.zone-color-0 {
+  fill: var(--zone-0);
+  stroke: var(--zone-0);
+}
+
+.court-zone-area.zone-color-1 {
+  fill: var(--zone-1);
+  stroke: var(--zone-1);
+}
+
+.court-zone-area.zone-color-2 {
+  fill: var(--zone-2);
+  stroke: var(--zone-2);
+}
+
+.court-zone-area.zone-color-3 {
+  fill: var(--zone-3);
+  stroke: var(--zone-3);
+}
+
+.court-zone-area.zone-color-4 {
+  fill: var(--zone-4);
+  stroke: var(--zone-4);
 }
 
 .court-line {
@@ -3107,6 +3187,17 @@ textarea:focus {
   box-shadow: 0 0 0 3px var(--in-bg), 0 4px 12px rgba(0, 0, 0, 0.45);
 }
 
+.player-token.has-zone .token-disc {
+  border-color: var(--zone-color);
+  box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--zone-color) 32%, transparent), 0 3px 10px rgba(0, 0, 0, 0.45);
+}
+
+.player-token.is-spy .token-disc {
+  border-style: dashed;
+  border-color: var(--zone-spy);
+  box-shadow: 0 0 0 3.5px rgba(255, 122, 26, 0.28), 0 3px 10px rgba(0, 0, 0, 0.45);
+}
+
 .player-token.dragging .token-disc {
   transform: scale(1.12);
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);
@@ -3137,6 +3228,74 @@ textarea:focus {
   right: -7px;
   font-size: 15px;
   line-height: 1;
+}
+
+.token-spy {
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  line-height: 1.15;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+
+/* Draggable basketball for zone defense shifting */
+.ball-token {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: grab;
+  touch-action: none;
+  z-index: 4;
+  transition: left 350ms cubic-bezier(0.22, 1, 0.36, 1), top 350ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ball-token.dragging {
+  cursor: grabbing;
+  z-index: 12;
+  transition: none;
+}
+
+.ball-token:focus-visible .ball-disc {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.ball-disc {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: clamp(30px, 9.6cqw, 40px);
+  height: clamp(30px, 9.6cqw, 40px);
+  border-radius: 50%;
+  background: rgba(11, 15, 23, 0.78);
+  border: 2px solid var(--accent);
+  box-shadow: 0 0 0 3px rgba(255, 122, 26, 0.25), 0 3px 10px rgba(0, 0, 0, 0.45);
+  font-size: clamp(18px, 5.8cqw, 24px);
+  line-height: 1;
+}
+
+:root[data-theme='light'] .ball-disc {
+  background: rgba(255, 255, 255, 0.92);
+}
+
+.ball-token.dragging .ball-disc {
+  transform: scale(1.16);
+  box-shadow: 0 0 0 5px rgba(255, 122, 26, 0.35), 0 6px 16px rgba(0, 0, 0, 0.5);
 }
 
 .token-name {
