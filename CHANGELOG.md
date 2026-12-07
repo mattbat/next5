@@ -4,6 +4,17 @@ What changed in each release of next5, in plain words for coaches. Newest first.
 
 Changes that are merged but not released yet wait as notes in [`changes/`](changes/README.md). See "Releases" in the README for how a release is made.
 
+## 0.9.0 (2026-12-07)
+
+### New
+
+- Play cards during practice and sideline inbounding stacks: tap **Play cards** on any drill while running practice to walk through Offense, Defense and the Inbounding Stack (starting with formation-adapted Guard, Forward and Center labels, with **Players** to pick up to 5 players or fill from Team A / Team B). The Inbounding Stack now also includes **Left side** and **Right side** sideline setups midway between half-court and the 3-point arc.
+- Zone defense play cards can now show semi-transparent player zones (**Zones: On**) and a movable basketball (drag it on the court or tap L Corner, L Wing, Top, R Wing, R Corner) to demonstrate how 2-3, 3-2, and Box & 1 zones shift with the ball while the Box & 1 spy stays put.
+
+### Improved
+
+- When you sub a player out during a segment, only the player who finishes the segment on the court gets credit for it — so adjusting a lineup right after tapping Next no longer credits players who didn't play.
+
 ## 0.8.0 (2026-12-05)
 
 ### New
