@@ -58,8 +58,8 @@ const CARDS: Card[] = [
     title: 'Game day: tap Next',
     text: (
       <>
-        Green <b>▲</b> players go in, red <b>▼</b> come out. Injury or late arrival? Tap the player and next5 re-plans the
-        rest of the game.
+        <b>On court</b> marks who’s coming <b>OUT</b>, and <b>Up next</b> lines up each incoming sub right underneath.
+        Injury or late arrival? Tap a player and next5 re-plans the rest of the game.
       </>
     ),
     shot: 'gameday',

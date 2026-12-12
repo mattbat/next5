@@ -139,12 +139,12 @@ The names are encouraging and describe the player's role at that position, not h
 ## 9. Game day
 
 ### Main screen
-Everything below is visible without scrolling on an iPhone in portrait:
+Everything below is visible without scrolling on an iPhone in portrait (redesigned in v0.10.0):
 
-- **Where we are:** for example "Q2 · Segment 2 of 2" and overall progress (segment 4 of 8).
-- **On court now:** the 5 current players, each with the position they are covering.
-- **Next change:** a list of substitution pairs, each showing ⬆ **IN** player → position ⬇ **OUT** player. For example: "IN #7 Maya [G] · OUT #12 Ava", where [G] is a position box (see the 2026-11-04 decision on position chips). Players staying on the court are listed separately and visually de-emphasized. If a staying player is switching positions, that is shown too.
-- **Next** button: large and reachable with a thumb.
+- **Where we are & segment peek:** period heading (for example "Q2 · 1 of 2") and an interactive quarter segment strip (`Q1 [1 2]`, `Q2 [1 2]`…). Tapping any past or upcoming segment lets the coach peek read-only at its lineup and play cards without leaving the live game (**Live** / **Return to live** jumps back).
+- **On court:** the 5 current players with jersey numbers and position chips (`G`, `F`, `C`), an **OUT** badge on anyone coming off next, and a **Play cards** button. Tapping a player opens the player actions sheet (jersey badge, status pill, **Sub out now**, compact one-line **Rest** `1 / 2 / 3` card, and **Injured or leaving**).
+- **Up next:** mirrors **On court** slot-for-slot so each row lines up with the spot it replaces. Incoming subs are highlighted in green with a red **for** pill naming who they replace and a green position chip; staying players show **STAY** (and a `G→F` chip if they switch positions). Includes its own **Play cards** button for the upcoming lineup. Tapping any row lets the coach substitute someone else into the next lineup.
+- **Next** and **↶ Undo** buttons: large and reachable with a thumb.
 
 ### Requirements
 | ID | Requirement |
@@ -220,6 +220,19 @@ A team practices about once a week. The coach plans each practice from a library
 | PR10 | **Share** (share sheet: Messages, Mail, Notes, Print): one detailed **coaches' plan** for all coaches, as text or as a **PDF** file made on the phone, and a **parent one-pager** (date, time, length, focus, what the team will work on and the parent note; no skill levels or coaching notes). The coaches' plan is enough to run practice without the app: date, start time, length, focus and court at the top; then for every drill still in the plan its start–end times and length, drill name, coach (left out if none is named), players (Everyone, Team A or B with names, or the hand-picked players), equipment and the coaching points in full; several stations in one block are grouped under the block's time; scrimmage teams and the bring list at the bottom. A **rotating** block (PR4b) lists each rotation with its own times and, under it, every station with its coach and the group there during that rotation; each drill's equipment and coaching points are given once for the block. Web links in coaching points are tappable in the app (drill timer), in the PDF (link annotations) and in shared text (left as bare URLs for Messages, Mail and Notes to link). The PDF has narrow phone-shaped pages (4 x 7.5 in) with large text. |
 | PR11 | Practices and drills are included in backups and restore like games (B1, B2). Older backups without them still restore. |
 
+## 11b. Game play cards and overview PDF (added 2026-12-05–2026-12-12)
+
+Each five-player lineup has a three-card half-court playbook so the coach can walk players through spacing before a game, during a timeout, or in practice, and print a single-page overview sheet for the clipboard.
+
+| ID | Requirement |
+|----|-------------|
+| PC1 | **Play cards deck:** reachable via **Play cards** on the Plan screen (Segments view) and on both **On court** and **Up next** during Game Day without adding vertical height to Game Day. Opens a fullscreen half-court deck (basket at top) saved per unique 5-player lineup and included in backups and Coach ↔ Assistant handoffs. |
+| PC2 | **Three cards & whiteboard dragging:** **Offense** (`1-2-2` / `2-2-1`, auto-picked from lineup positions), **Defense** (`2-3 Zone`, `3-2 Zone`, `Box & 1`), and **Inbounding Stack**. Player tokens show jersey number, short name and position, drag freely anywhere on the court, and snap back to default spacing via **↺ Reset**. |
+| PC3 | **Inbounding Stack setups & animation:** **Left lane**, **Right lane**, **Left side**, and **Right side** (baseline lane from the 3rd hash mark or sideline midway between half-court and the 3-point arc), preserving custom stack order when switching between sides. Toggleable directional cut arrows (**Arrows: On**) recompute dynamically as players move, with **▶ Play all** and **Step 1→4** animation controls. |
+| PC4 | **Practice play cards:** **Play cards** button on every drill/station card while running a practice, sharing one deck across that practice. Starts with generic **Guard** / **Forward** / **Center** spots adapted to the active formation, with a **Players** sheet to assign up to 5 attending players, quick-fill from **Team A** / **Team B**, or switch back via **Use positions**. |
+| PC5 | **Zone defense overlays & ball shift:** **Zones: Off / On** toggle on Defense cards renders color-coded semi-transparent zones with matching token rings (`2-3 Zone`, `3-2 Zone`, and `Box & 1` with 4 box zones plus a roaming **SPY**). Moving the draggable basketball or tapping perimeter presets (**L Corner**, **L Wing**, **Top**, **R Wing**, **R Corner**) ephemerally shifts defenders and zones toward the ball while keeping the Box & 1 spy put and leaving saved placements untouched. |
+| PC6 | **Printable 8.5 × 11 game overview PDF:** reachable from **Share game** or the Plan **Grid** (lazy-loaded jsPDF, black-and-white laser-friendly portrait sheet). Shows Half 1 on top and Half 2 on bottom with connected quarter pairs, every segment's lineup, and saved play-card edits (keeping custom stack order across inbound sides). Keeps control on the coach's phone. |
+
 ## 12. Documentation and in-app help
 
 | ID | Requirement |
@@ -283,14 +296,16 @@ A team practices about once a week. The coach plans each practice from a library
 ## 15. Screens (initial list)
 
 1. **Teams:** list of teams (active and archived).
-2. **Team:** roster, positions and skill levels, lineup requirement, default format and rules.
+2. **Team:** five tabs — **Games**, **Practice**, **Roster** (full names, positions and skill levels), **Stats**, and **Settings** (lineup requirement, default format and rules, always-bring practice equipment, backup, archive/delete).
 3. **Games:** upcoming, in-progress, and finished games for a team.
 4. **Game setup:** date, opponent, attendance, format, rules.
-5. **Plan review:** grid, warnings, manual lineups and locks, regenerate (all, or from a point).
-6. **Game day:** main screen (§9) plus swap, status, re-plan, and undo.
-7. **Game summary:** stats for that game.
-8. **Season stats:** stats for each player, plus export.
-9. **Settings:** backup and restore, updates, appearance, help, about.
+5. **Plan review:** segments & grid views, warnings, manual lineups and locks, regenerate (all, or from a point), **Play cards**, text share and **Game overview (PDF)**.
+6. **Game day:** mirrored **On court** / **Up next** screen (§9) with segment peek, **Play cards**, swap, status, re-plan, overtime, and undo.
+7. **Game summary:** stats for that game, changes from the plan, CSV export and share.
+8. **Season stats:** stats for each player, plus CSV export.
+9. **Practice & Drill library:** team practices, shared drill library (with starter drills), practice planner (stations, rotating blocks, scrimmage teams, Coaches' plan text/PDF, Parents one-pager), live practice timer with pace & **Play cards**, review, and season focus stats.
+10. **Play cards:** fullscreen Offense, Defense (with zone overlays & ball shift), and Inbounding Stack half-court deck.
+11. **Settings:** help and guide, backup and restore, appearance, practice timer sound & Apple Watch taps, updates, what's new, diagnostics.
 
 ## 16. Stretch goals
 
@@ -354,6 +369,10 @@ A team practices about once a week. The coach plans each practice from a library
 | 2026-12-01 | Practice beeps (PR7c) weren't heard on iPhone: Web Audio is muted by the silent switch, the first touch didn't count as a tap for sound, and nothing runs while the phone is locked. They now play through an audio element as media, and the rest of each block is played as one track with the beeps on it, so they come on time when locked. The sound, the locked option and tests are in Settings → Practice timer. |
 | 2026-11-03 | During a game, coach-picked substitutions are never blocked. Breaking a rule, including position coverage, shows a warning and "Swap anyway". Generated plans still always cover positions. |
 | 2026-12-06 | Segment credit (D4): only the last player on the court when **Next** (or **End game**) is tapped gets credit for the segment, rather than both players in a swap. Coaches often advance to the next segment and then adjust the lineup before play resumes, which used to double-credit players who never took the floor. When an on-court player is subbed out via **Injured or leaving**, they are marked out starting from the current segment so it isn't counted as sat. |
+| 2026-12-05 | Play cards (PC1–PC3): half-court Offense (`1-2-2` / `2-2-1`), Defense (`2-3 Zone`, `3-2 Zone`, `Box & 1`), and Inbounding Stack deck saved per unique 5-player lineup, with draggable tokens, toggleable stack cut arrows and Play all / Step 1→4 animation. |
+| 2026-12-07 | Practice play cards, sideline stacks, and zone overlays (PC3–PC5): shared Play cards deck during live practice with formation-adapted generic spots and a Players picker (including Team A / B quick-fill); **Left side** / **Right side** sideline inbounding setups; toggleable **Zones: On** overlays with draggable basketball and perimeter presets. |
+| 2026-12-11 | Short player names (M3): full names stay on the Roster tab and player editor; everywhere else (Game Setup, Plan, Game Day, Play Cards, Final, Season Stats, Practice, and shared text) names shorten to "First L." for fast scanning. CSV exports and backups keep the full stored name. |
+| 2026-12-12 | Game Day redesign, player actions sheet, and printable Game overview PDF (PC6): mirrored **On court** / **Up next** slot-for-slot cards with red **for** pills, **STAY** badges, **Play cards** on both cards, and clickable quarter segment peek; compact player actions sheet with jersey badge, status pill and one-line **Rest** (`1 / 2 / 3`) card; printable 8.5 × 11 **Game overview (PDF)** from Share game or Plan Grid, preserving custom inbounding stack order across baseline and sideline sides. |
 
 ## 18. Open questions
 
