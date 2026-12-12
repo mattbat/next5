@@ -18,7 +18,7 @@ mkdirSync(OUT, { recursive: true });
 
 for (const theme of ['dark', 'light'] as const) {
   test(`help screenshots (${theme})`, async ({ page, browser, baseURL }) => {
-    test.setTimeout(120_000);
+    test.setTimeout(180_000);
     const taken = new Set<ShotName>();
     const shot = async (name: ShotName, on = page) => {
       // Let sheets finish sliding up.
@@ -85,6 +85,23 @@ for (const theme of ['dark', 'light'] as const) {
     await shot('plan-grid');
     await page.getByRole('radio', { name: 'Segments' }).click();
 
+    // Play cards (Offense, Defense with zone overlays & ball shift, Inbounding Stack with arrows).
+    await page.getByRole('button', { name: 'Play cards' }).click();
+    const playCards = page.getByRole('dialog');
+    await expect(playCards.getByRole('heading', { name: 'Offense' })).toBeVisible();
+    await shot('playcards-offense');
+    await playCards.getByRole('button', { name: 'Next ›' }).click();
+    await expect(playCards.getByRole('heading', { name: 'Defense' })).toBeVisible();
+    await playCards.getByRole('button', { name: 'Zones: Off' }).click();
+    await playCards.getByRole('button', { name: 'L Wing', exact: true }).click();
+    await shot('playcards-defense');
+    await playCards.getByRole('button', { name: 'Next ›' }).click();
+    await expect(playCards.getByRole('heading', { name: 'Inbounding Stack' })).toBeVisible();
+    await playCards.getByRole('button', { name: 'Arrows: Off' }).click();
+    await shot('playcards-stack');
+    await playCards.getByRole('button', { name: 'Done' }).last().click();
+    await expect(playCards).toBeHidden();
+
     await page.getByRole('button', { name: 'Share game' }).click();
     await shot('share');
     await page.getByRole('button', { name: 'Done' }).click();
@@ -93,7 +110,7 @@ for (const theme of ['dark', 'light'] as const) {
     await page.getByRole('button', { name: 'Next', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Q1 · 2 of 2' })).toBeVisible();
     await shot('gameday');
-    await page.getByRole('region', { name: 'On court now' }).getByRole('button').first().click();
+    await page.getByRole('region', { name: 'On court now' }).getByRole('list').getByRole('button').first().click();
     await shot('gameday-player');
     await page.getByRole('button', { name: '1 segment', exact: true }).click();
     await expect(page.getByRole('dialog', { name: 'Re-plan the rest of the game' })).toBeVisible();
@@ -120,6 +137,41 @@ for (const theme of ['dark', 'light'] as const) {
     await page.getByRole('radio', { name: 'Stats' }).click();
     await expect(page.getByRole('table')).toBeVisible();
     await shot('stats');
+
+    // Practice planning and running a practice with rotating stations.
+    await page.getByRole('radio', { name: 'Practice' }).click();
+    await page.getByRole('link', { name: 'Drill library' }).click();
+    await page.getByRole('button', { name: 'Add starter drills' }).click();
+    await expect(page.getByRole('status')).toContainText('starter drills');
+    await page.getByRole('link', { name: 'Back', exact: true }).click();
+
+    await page.getByRole('button', { name: '+ New practice' }).click();
+    await page.getByLabel('Focus').fill('Closeouts & shooting');
+    await page.getByLabel('Focus').blur();
+    const fewerMinutes = page.getByRole('button', { name: 'Fewer minutes of practice' });
+    for (let i = 0; i < 9; i++) await fewerMinutes.click();
+    for (const drill of ['Dynamic warm-up', 'Closeouts', 'Scrimmage']) {
+      await page.getByRole('button', { name: '+ Add drill' }).click();
+      await page.getByRole('button', { name: `Add ${drill}` }).click();
+    }
+    const block2 = page.getByRole('listitem', { name: 'Block 2' });
+    await block2.getByRole('button', { name: '+ Station' }).click();
+    await page.getByRole('button', { name: 'Add Form shooting' }).click();
+    await block2.getByLabel('Coach for Closeouts').fill('Coach Sam');
+    await block2.getByLabel('Coach for Form shooting').fill('Coach Alex');
+    await block2.getByRole('radiogroup', { name: 'How the stations run' }).getByRole('radio', { name: 'Rotate' }).click();
+    await page.getByRole('button', { name: 'Balanced' }).click();
+    await expect(page.getByRole('heading', { name: 'Team A (5)' })).toBeVisible();
+    await block2.getByRole('radiogroup', { name: 'Group for Closeouts' }).getByRole('radio', { name: 'A', exact: true }).click();
+    await block2.getByRole('radiogroup', { name: 'Group for Form shooting' }).getByRole('radio', { name: 'B', exact: true }).click();
+    await block2.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await shot('practice-plan');
+
+    await page.getByRole('button', { name: 'Start practice' }).click();
+    await expect(page.getByRole('heading', { name: 'Block 1 of 3' })).toBeVisible();
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Block 2 of 3' })).toBeVisible();
+    await shot('practice-run');
 
     await page.goto('./#/settings');
     await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();

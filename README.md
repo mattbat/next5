@@ -2,7 +2,7 @@
 
 **Fair basketball rotations, planned before the game and run with one tap during it.**
 
-next5 is an iPhone app for youth basketball coaches. You enter your roster once. Before each game you mark who showed up, and next5 builds a rotation that gives everyone fair playing time and always has the positions you need on the court. During the game, the screen shows who is on the court, who comes **in**, who goes **out**, and what position each incoming player plays. Tap **Next** at each substitution.
+next5 is an iPhone app for youth basketball coaches. You enter your roster once. Before each game you mark who showed up, and next5 builds a rotation that gives everyone fair playing time and always has the positions you need on the court. During the game, the screen mirrors **On court** and **Up next** slot-for-slot so you see who comes **OUT**, who goes in for them, and what position each player plays — plus half-court **Play cards**, printable game overview sheets, and full practice planning with a timer. Tap **Next** at each substitution.
 
 - Works with no internet once installed. Everything is stored on your phone.
 - Free: no App Store, no account, no subscription.
@@ -10,9 +10,10 @@ next5 is an iPhone app for youth basketball coaches. You enter your roster once.
 App: **https://mattbat.com/next5/**
 
 <p>
-  <img src="public/help/plan-dark.webp" width="200" alt="The plan for one segment: five players on the court with positions, and the bench">
-  <img src="public/help/gameday-dark.webp" width="200" alt="Game Day: who is on the court, the IN and OUT pairs for the next sub, and the Next button">
-  <img src="public/help/final-dark.webp" width="200" alt="The Final screen: segments planned, played and sat for each player">
+  <img src="public/help/plan-dark.webp" width="180" alt="The plan for one segment: five players on the court with positions, Play cards, and the bench">
+  <img src="public/help/gameday-dark.webp" width="180" alt="Game Day: segment strip at the top, On court and mirrored Up next cards, and the Next button">
+  <img src="public/help/playcards-defense-dark.webp" width="180" alt="Play cards — Defense: 2-3 Zone with zone overlays and movable basketball">
+  <img src="public/help/final-dark.webp" width="180" alt="The Final screen: segments planned, played and sat for each player">
 </p>
 
 ---
@@ -30,49 +31,67 @@ It opens full screen like any other app and works in gyms with no signal.
 
 ### Help in the app
 
-The first time next5 opens, a short intro shows what it does (tap **Skip** to go straight in). After that, tap **Help** at the top left of the Teams screen, or **Settings → Help and guide**, for a full guide with pictures: setting up a team, planning, changing the plan, game day, injuries and re-planning, stats, sharing with an assistant, backups, and common questions. Screens with something to explain have a **?** link to the right page. **‹** goes back a page, and **Done** returns you to the screen you were on. **Help → Replay the intro** shows the intro again.
+The first time next5 opens, a short intro shows what it does (tap **Skip** to go straight in). After that, tap **Help** at the top left of the Teams screen, or **Settings → Help and guide**, for a full guide with pictures: setting up a team, planning, changing the plan, play cards, game day, injuries and re-planning, stats, planning practices, sharing with an assistant, backups, and common questions. Screens with something to explain have a **?** link to the right page. **‹** goes back a page, and **Done** returns you to the screen you were on. **Help → Replay the intro** shows the intro again.
 
 ### Quick start
 
-1. **Add your team.** Type a name (e.g. *8U Thunder*) and tap **Add**. To look around first, tap **Load demo team** instead; it adds a team of made-up players.
+1. **Add your team.** Type a name (e.g. *8U Thunder*) and tap **Add**. To look around first, tap **Load demo team** instead; it adds a team of made-up players. Each team has five tabs: **Games**, **Practice**, **Roster**, **Stats**, and **Settings**.
 2. **Build your roster.** Tap **+ Add** for each player. Enter a name, a jersey number, and for each position they can play, a skill level:
    - **Rising**: still learning this position
    - **Steady**: comfortable and reliable here
    - **Go-To**: who you want here in a close game
 
-   Skill levels appear only on this screen, never on game day.
+   Skill levels appear only on this screen, never on game day. Full names show on the Roster tab; everywhere else (lineups, play cards, stats, practice) next5 shortens "First Last" to "First L." so screens stay easy to scan (CSV exports and backups keep the full name).
 3. **Set up the team once** on the **Settings** tab:
    - **Position requirement**: the minimum number of players who can play each position in every lineup. For example, *Guard 2* means at least two players who can play Guard are always on the court.
    - **Default game format**: quarters or halves, and how many lineups per period. The default is 2 per quarter, a sub at the middle and at the end of each quarter.
    - **Default rules**: see *How the rotation is built* below.
 4. **Plan a game.** Teams open on the **Games** tab. Tap **+ New game**. Uncheck anyone who isn't coming, then tap **Generate plan**.
-5. **Check the plan.** The plan opens on the first segment: who's on the court, at what position, and who sits. Step through with **‹ ›**, or tap a segment under Q1–Q4 to jump to it. Tap a player to:
+5. **Check the plan.** The plan opens on the first segment: who's on the court, at what position, and who sits. Step through with **‹ ›**, or tap a segment under Q1–Q4 to jump to it. Tap **Play cards** beside **On court** to view or adjust Offense, Defense and Inbounding Stack diagrams for that five. Tap a player to:
    - **Swap** them with someone on the bench (or put a bench player in for someone),
    - **Lock in** to keep them on the court in that segment, or **Lock out** to keep them on the bench.
 
    <img src="public/help/plan-player-dark.webp" width="200" alt="Options for one player in the plan: swap, lock in or lock out">
 
-   Every change is kept as a 🔒 lock, and the rest of the plan adjusts straight away to keep playing time fair, changing as little as possible. **↶ Undo** reverses the last change. **🔒 Lock lineup** keeps a whole five, such as your closing lineup. **↻ Redo from here** makes new lineups from that segment on, keeping earlier segments and every lock. **Grid** shows the whole game: players (rows) by lineups (columns), a letter for the position, a ring for a lock-in, ✕ for a lock-out, and each player's total. **↻ Shuffle** makes a whole new plan that is just as fair, still keeping your locks.
-6. **Start the game.** Tap **Start game**. At each substitution, read the green **▲ IN** and red **▼ OUT** pairs, send the players in, and tap **Next**. Tapped Next, or made a sub, by mistake? Tap **↶ Undo**: it takes back the last thing you did, whether a sub, a status change, a re-plan, overtime or Next.
-   <img src="public/help/gameday-player-dark.webp" width="200" alt="Tapping a player on game day: Sub out now, Injured, or Rest">
+   Every change is kept as a 🔒 lock, and the rest of the plan adjusts straight away to keep playing time fair, changing as little as possible. **↶ Undo** reverses the last change. **🔒 Lock lineup** keeps a whole five, such as your closing lineup. **↻ Redo from here** makes new lineups from that segment on, keeping earlier segments and every lock. **Grid** shows the whole game: players (rows) by lineups (columns), a letter for the position, a ring for a lock-in, ✕ for a lock-out, and each player's total, plus **Share plan as text** and **Game overview (PDF)**. **↻ Shuffle** makes a whole new plan that is just as fair, still keeping your locks.
+6. **Start the game.** Tap **Start game**. **On court** shows the five playing now (with **OUT** on anyone coming off next), and **Up next** mirrors them slot-for-slot with each incoming sub highlighted in green and a red **for** pill naming who they replace (staying players show **STAY**, and `G→F` if they switch positions). Tap any quarter pill at the top to peek at past or upcoming segments without leaving the live game. At each substitution, send the incoming players in and tap **Next**. Tapped Next, or made a sub, by mistake? Tap **↶ Undo**: it takes back the last thing you did, whether a sub, a status change, a re-plan, overtime or Next.
+
+   <img src="public/help/gameday-player-dark.webp" width="200" alt="Tapping a player on game day: Sub out now, Rest for 1, 2 or 3 segments, or Injured or leaving">
 
 7. After the last lineup tap **End game** to see everyone's playing time: segments planned, played and sat, and the positions they played. **Export stats (CSV)** sends the table to Files, Mail or Numbers. The game is saved in the team's history.
 8. **Season stats.** The team's **Stats** tab adds up every finished game: games, segments played, the share of available segments they played, and segments at each position. **Export season stats (CSV)** opens in Excel, Numbers or Google Sheets. Skill levels are never exported.
 
 The screen stays awake during a game. If the phone locks anyway, or you switch apps, next5 picks up exactly where you left off.
 
+### Play cards and printable game overview
+
+Every five-player lineup has a three-card half-court playbook — **Offense**, **Defense**, and **Inbounding Stack** — reachable from **Play cards** on the Plan screen, on both **On court** and **Up next** during Game Day, and on every drill while running practice:
+
+<p>
+  <img src="public/help/playcards-offense-dark.webp" width="180" alt="Play cards — Offense: 1-2-2 and 2-2-1 formations with draggable player tokens">
+  <img src="public/help/playcards-defense-dark.webp" width="180" alt="Play cards — Defense: 2-3 Zone with zone overlays and movable basketball">
+  <img src="public/help/playcards-stack-dark.webp" width="180" alt="Play cards — Inbounding Stack: lane and sideline setups with directional cut arrows">
+</p>
+
+- **Offense:** toggle **1-2-2** or **2-2-1** (auto-picked from the lineup's positions), drag players anywhere on the court, and tap **↺ Reset** to snap back to standard spacing.
+- **Defense:** switch between **2-3 Zone**, **3-2 Zone**, and **Box & 1**. Turn **Zones: On** for color-coded semi-transparent zone overlays and a draggable basketball (or tap **L Corner**, **L Wing**, **Top**, **R Wing**, **R Corner**) to show how the zone shifts with the ball while the Box & 1 spy stays put.
+- **Inbounding Stack:** choose **Left lane**, **Right lane**, **Left side**, or **Right side** sideline setups (custom stack order stays intact when switching sides), turn **Arrows: On** for directional cut arrows, and animate with **▶ Play all** or **Step 1→4**.
+- **Saved per unique lineup:** custom formations and dragged placements save automatically for each five-player combination and travel with backups and shared games.
+- **Printable 8.5 × 11 Game overview (PDF):** from **Share game** or the Plan **Grid**, export a black-and-white printable sheet with Half 1 on top, Half 2 on bottom, connected quarter pairs, and every segment's lineup and saved play cards.
+
 ### When the game doesn't go to plan
 
-- **Sub someone out right now:** tap the player in the **On court** list, then **Sub out now**, and pick who goes in. Only the player who finishes the segment gets credit for it.
-- **Send in someone else at the next sub:** tap a green **▲ IN** player and pick a replacement. Only the next lineup changes, and a later re-plan keeps your pick.
+- **Sub someone out right now:** tap the player in the **On court** card, then **Sub out now**, and pick who goes in. Only the player who finishes the segment gets credit for it.
+- **Send in someone else at the next sub:** tap any player in **Up next** (incoming or staying) and pick a replacement. Only the next lineup changes, and a later re-plan keeps your pick.
 - **Injury, or a player leaves:** tap the player, then **Injured or leaving**. If they're on the court, pick who replaces them now. They're out for the rest of the game.
-- **Give someone a rest:** tap the player, then **Rest for 1, 2 or 3 segments**.
+- **Give someone a rest:** tap the player, then pick **1**, **2**, or **3** segments on the **Rest** card (starts next segment).
 - **Late arrival:** tap **Edit** (top right) → **Show players not here** → tap the player → **Arrived**. They can play from the next segment.
 - **Re-plan:** after any of these, next5 offers to re-plan the rest of the game. A preview shows exactly which lineups change (new players in green) before you tap **Use new plan**. Segments already played never change, and it moves as few players as possible. If you keep the old plan, a yellow banner reminds you while someone who can't play is still in an upcoming lineup.
+- **Peek at another segment:** tap any quarter pill (`Q1`–`Q4`) at the top of Game Day to inspect past or upcoming lineups and play cards without leaving the live game; tap **Live** or **Return to live** to jump back.
 - **Overtime:** on the last segment, tap **+ OT** (or **Edit → Add overtime segment**) to add another lineup, planned with the same rules.
 - **See the rest of the plan:** **Edit → See full plan** shows every lineup (or the grid), starting at the one on the court now. It's read-only; back takes you to the game.
 - **Time runs out early:** **Edit → End game now**, then confirm. The lineup on the court counts as played and the rest of the plan doesn't. **↶ Undo end of game** on the Final screen picks up where you were.
-- **A paper copy:** on the plan's **Grid** view, **Share plan as text** sends every lineup to Messages or Notes, or to Print from the share sheet.
+- **A paper copy:** on the plan's **Grid** view, **Share plan as text** sends every lineup to Messages or Notes, and **Game overview (PDF)** (also in **Share game**) creates a printable 8.5 × 11 sheet with lineups and play cards.
 
 Every change is listed under **Changes from the plan** in the game summary.
 
@@ -109,7 +128,7 @@ Settings also has **Check for updates** and the app version.
 
 ### Sharing a game with your assistant
 
-If an assistant runs the subs on their phone, either of you can share the game with the other at any point: before, during or after the game. Tap **Share game** on the plan screen, in the Game Day **Edit** menu, or on the Final screen, then choose **Text a link** (Messages, WhatsApp, email) or **AirDrop a file** (when you're together; works with no signal).
+If an assistant runs the subs on their phone, either of you can share the game with the other at any point: before, during or after the game. Tap **Share game** on the plan screen, in the Game Day **Edit** menu, or on the Final screen, then choose **Text a link** (Messages, WhatsApp, email), **AirDrop a file** (when you're together; works with no signal), or **Game overview (PDF)** (a printable 8.5 × 11 sheet with every segment's lineup and play cards — keeps control on your phone).
 
 To open a shared game, tap the link and then **Open here**. If you use the next5 app on your Home Screen, tap **Copy for the next5 app** instead, then open next5 and tap **Paste game** on the Teams screen. For an AirDropped file, tap **Open game file** on the Teams screen.
 
@@ -123,9 +142,14 @@ Only one phone runs a game at a time. After you share a game that's in progress,
 
 ### Planning practices
 
-Each team has a **Practice** tab. Tap **Drill library** to build your drills (or **Add starter drills** for about 20 common 9U and 12U drills to start from), then **+ New practice**: add drills, set their minutes, drag them into order, run several at once as **stations** with a coach and a group of players for each (a scrimmage team or players you pick), and split the players into balanced **scrimmage teams**. The plan shows the equipment to bring and whether you need the full court, and shares as text: the full plan, a card for each coach, and a one-pager for parents.
+Each team has a **Practice** tab. Tap **Drill library** to build your drills (or **Add starter drills** for about 20 common 9U and 12U drills to start from), then **+ New practice**: add drills, set their minutes, drag them into order, run several at once as **stations** (either **Parallel** or **Rotate**, which splits the block evenly and double-beeps when it's time to move) with a coach and a group of players (**All**, **A**, **B**, or **Custom** hand-picked players), and split the players into balanced **scrimmage teams**. The plan shows the merged equipment list to bring, whether you need the full court, and highlights any drills that won't finish in time. Share one detailed **Coaches' plan** (as text or as a phone-sized **PDF** with tappable web links in coaching points) and a one-pager for **Parents**.
 
-**Start practice** runs a big countdown for each drill, with **Pause**, **+1 min**, **Skip**, **Next** and **↶ Undo**, a beep at one minute left, and a warning when you’re running past your planned length. Afterwards, note what went well and what to work on. The Practice tab's **Season focus** shows how much time went to each kind of work (defense, offense, inbounding…) and each drill.
+<p>
+  <img src="public/help/practice-plan-dark.webp" width="200" alt="Planning a practice: drills with minutes, rotating stations, and scrimmage teams">
+  <img src="public/help/practice-run-dark.webp" width="200" alt="Running a practice: drill countdown, practice pace, coaching points, and Play cards">
+</p>
+
+**Start practice** runs a big **Drill** countdown beside a **Practice** pace box showing how many minutes ahead or behind your target end time you are, with **Pause**, **+1 min**, **Skip**, **Next** and **↶ Undo**, plus **Play cards** on every drill (starting with formation-adapted Guard/Forward/Center spots, or pick up to 5 players / fill from **Team A** or **Team B**). Beeps play even with the iPhone silent switch on or the phone locked, with lock-screen & Apple Watch controls (`⏯` / `⏭`) and watch wrist taps at 1 minute left and time's up (configure and test in **Settings → Practice timer**). Afterwards, note what went well and what to work on. The Practice tab's **Season focus** shows how much time went to each kind of work (defense, offense, inbounding…) and each drill.
 
 ### Updates
 
@@ -140,6 +164,7 @@ When a new version is ready, a banner says **A new version of next5 is ready**. 
 - **React 19 + TypeScript** built with **Vite**
 - **vite-plugin-pwa** (Workbox) for the service worker, offline caching and update prompts
 - **Dexie** (IndexedDB) for on-device storage
+- **jsPDF** (lazy-loaded) for printable 8.5 × 11 game overview PDFs and phone-sized practice plan PDFs
 - **Vitest** + **fast-check** + **Testing Library** for unit, property and component tests
 - **Playwright** for end-to-end tests in WebKit at iPhone 17 size
 - **GitHub Actions** for CI, deploying to **GitHub Pages**
@@ -179,24 +204,34 @@ src/
     analyze.ts      scores plans and produces warnings
     positions.ts    position coverage (bipartite matching) and assignment
     substitutions.ts  works out IN/OUT pairs between two lineups
-  domain/       Game logic shared by screens: labels, Next/Undo, ending early (game.ts),
-                plan editing: locks, swaps, redo (planning.ts), game-day changes: swaps,
-                statuses, re-plan, overtime (changes.ts), stats and CSV (stats.ts),
-                the plan as text (planText.ts), practices: teams, timer, stats and
-                shared texts (practice.ts)
-  data/         Storage: Dexie schema (db.ts), the only module that writes (repo.ts),
-                backup files and restore (backup.ts), share sheet / download (share.ts),
-                handing a game to the assistant by link or file (handoff.ts), checks on
-                files and links from outside (validate.ts), What's new (whatsNew.ts),
-                starter drills (starterDrills.ts)
+  domain/       Pure game & practice logic shared by screens: labels, Next/Undo,
+                ending early (game.ts), plan editing: locks, swaps, redo (planning.ts),
+                game-day changes: swaps, statuses, re-plan, overtime (changes.ts),
+                play cards & stack cuts (playCards.ts), zone defense overlays & ball shift
+                (zoneDefense.ts), short player names (playerName.ts), stats and CSV
+                (stats.ts), plan text (planText.ts), practices: teams, rotating stations,
+                pace, timer, stats (practice.ts), coaches' plan document (practicePlan.ts),
+                WAV timer beeps (beeps.ts), Media Session / watch info (nowPlaying.ts),
+                link parsing (links.ts)
+  data/         Storage & export: Dexie schema (db.ts), the only module that writes
+                (repo.ts), backup files and restore (backup.ts), share sheet / download
+                (share.ts), handing a game to the assistant by link or file (handoff.ts),
+                printable 8.5×11 game overview PDF (gameOverviewPdf.ts), phone-sized
+                coaches' practice PDF (practicePdf.ts), checks on files and links from
+                outside (validate.ts), What's new (whatsNew.ts), starter drills
+                (starterDrills.ts)
   screens/      One component per screen
-  components/   Shared UI (top bar, toggles, sheets, G/F/C position chips, update banner,
-                What's new, install hint, first-run intro)
+  components/   Shared UI (top bar, toggles, sheets, G/F/C position chips, HalfCourt,
+                PlayCardsModal, PracticePlayCards, SoundSettings, LinkedText, update
+                banner, What's new, install hint, first-run intro)
   help/         The in-app guide: topics (topics.tsx), screenshot list (shots.ts), intro state
-  hooks/        useGameData, usePracticeData, useDrillFilter, useWakeLock, useInLiveGame
-  practiceSound.ts  The practice timer's beeps
+  hooks/        useGameData, usePracticeData, useBlockDrag, useDrillFilter, useWakeLock,
+                useInLiveGame
+  practiceSound.ts / nowPlayingArt.ts / timerNotice.ts
+                Practice timer audio, lock-screen / Apple Watch artwork & notifications
   changelog.json  Release notes the app shows (written by npm run release)
-e2e/            Playwright tests
+e2e/            Playwright tests (game, gameday-fit, playcards, practice, handoff, backup,
+                help, offline, wide-font)
 scripts/screens/  Takes the help screenshots (npm run screenshots)
 scripts/release.mjs  Releases and the changelog check (npm run release)
 scripts/beta-lib.mjs  Beta preview builds (REL5)
@@ -232,16 +267,18 @@ Segments in `fixed` (already played) are never changed. `locks` pin single playe
 - `src/App.test.tsx`: walks the main workflows through the real screens against an in-memory IndexedDB.
 - `src/screens/Help.test.tsx`: the intro, and every help topic renders with links and screenshots that exist.
 - `scripts/release-lib.test.mjs`: the release and changelog helpers. `scripts/beta-lib.test.mjs`: beta builds.
-- `src/domain/practice.test.ts`, `src/data/practice.test.ts`, `src/screens/Practice.test.tsx` and `e2e/practice.spec.ts`: practice planning, from scrimmage teams (a property test) to running a practice on a narrow phone.
+- `src/domain/playCards.test.ts`, `src/domain/zoneDefense.test.ts`, `src/components/PlayCardsModal.test.tsx`, `src/components/PracticePlayCards.test.tsx`, `src/data/gameOverviewPdf.test.ts` and `e2e/playcards.spec.ts`: game and practice play cards, zone defense overlays & ball shift, sideline stacks, and the 8.5 × 11 game overview PDF.
+- `src/domain/playerName.test.ts` and `src/screens/ShortNames.test.tsx`: short "First L." player names outside Roster.
+- `src/domain/practice.test.ts`, `src/domain/practicePlan.test.ts`, `src/data/practice.test.ts`, `src/data/practicePdf.test.ts`, `src/screens/Practice.test.tsx`, `src/screens/PracticeRotation.test.tsx` and `e2e/practice.spec.ts`: practice planning, rotating stations, PDF export, and running a practice on a narrow phone.
 - `src/screens/Beta.test.tsx`: a beta build's label, Settings → Beta and Coming next, and that the real app shows none of it.
 - Engine, game-logic and script tests run in plain Node; screen tests run in jsdom (`test.projects` in `vite.config.ts`).
-- `e2e/`: Playwright, in WebKit at 402×874 (iPhone 17) for the full game flow, and in Chromium for offline launch.
+- `e2e/`: Playwright, in WebKit at 402×874 (iPhone 17) for the full game flow, play cards and practice, and in Chromium for offline launch.
 
 The e2e tests start past the first-run intro (`storageState` in `playwright.config.ts`); `e2e/help.spec.ts` starts from a fresh phone to test it.
 
 ### Help screenshots
 
-The guide's pictures are real screens of the demo team (made-up players) in both themes. When a screen changes, run `npm run screenshots` and commit the new images in `public/help/`. Help picks the image matching the current theme. To add one, list it in `src/help/shots.ts`, take it in `scripts/screens/capture.spec.ts`, and use `<Shot name="…" />` in a topic. The images are precached, so help works offline (about 1.2 MB for both themes).
+The guide's pictures are real screens of the demo team (made-up players) in both themes. When a screen changes, run `npm run screenshots` and commit the new images in `public/help/`. Help picks the image matching the current theme. To add one, list it in `src/help/shots.ts`, take it in `scripts/screens/capture.spec.ts`, and use `<Shot name="…" />` in a topic. The images are precached, so help works offline (about 1.6 MB for 23 screens in both themes).
 
 Coverage thresholds are enforced in `vite.config.ts`: 95% of lines for `src/engine`, 80% for the app.
 

@@ -53,11 +53,11 @@ export const TOPICS: Topic[] = [
             <TopicLink id="plan">Reading the plan</TopicLink>.
           </li>
           <li>
-            <b>Run the game.</b> Tap <b>Start game</b>. At each sub, send in the players marked ▲ IN, take out the ones
-            marked ▼ OUT, and tap <b>Next</b>. <TopicLink id="game-day">Running a game</TopicLink>.
+            <b>Run the game.</b> Tap <b>Start game</b>. At each sub, check who’s marked <b>OUT</b> in <b>On court</b> and
+            who’s coming in under <b>Up next</b>, then tap <b>Next</b>. <TopicLink id="game-day">Running a game</TopicLink>.
           </li>
         </Steps>
-        <Shot name="gameday" caption="Game Day: who’s on now, and the next sub. One tap on Next." />
+        <Shot name="gameday" caption="Game Day: who’s on now, who’s up next, and one tap on Next." />
         <Tip>
           Everything saves as you go. There’s no Save button, and nothing is sent anywhere: your teams live on this
           phone. Make a backup now and then (<TopicLink id="backup">how</TopicLink>).
@@ -158,14 +158,17 @@ export const TOPICS: Topic[] = [
         <h2>Teams</h2>
         <p>
           The Teams screen lists your teams. Add one by typing its name at the bottom and tapping <b>Add</b>. Tap a team to
-          open it. Each team has four tabs: <b>Games</b> (where it opens), <b>Roster</b>, <b>Stats</b> and{' '}
+          open it. Each team has five tabs: <b>Games</b> (where it opens), <b>Practice</b>, <b>Roster</b>, <b>Stats</b> and{' '}
           <b>Settings</b>.
         </p>
         <Shot name="teams" />
         <h2>Players</h2>
         <p>
-          On the <b>Roster</b> tab, tap <b>+ Add</b>. Give the player a first name and a jersey number, then choose a
-          skill level for each position they can play. Leave a position on <b>—</b> if they don’t play it.
+          On the <b>Roster</b> tab, tap <b>+ Add</b>. Enter the player’s name and jersey number, then choose a skill level
+          for each position they can play. Leave a position on <b>—</b> if they don’t play it. If you enter a first and
+          last name (for example <i>Maya Lopez</i>), the full name stays on the Roster, and everywhere else — lineups,
+          play cards, stats and practice — next5 shortens it to first name and last initial (<i>Maya L.</i>) so screens
+          stay easy to scan. CSV exports and backups keep the full name.
         </p>
         <Shot name="player" caption="Positions and skill levels for one player." />
         <ul>
@@ -306,7 +309,8 @@ export const TOPICS: Topic[] = [
         <p>
           One segment at a time: the five <b>On court</b>, each with the position they play, then the <b>Bench</b>. Step
           with <b>‹</b> and <b>›</b>, or tap a number under Q1–Q4 to jump straight to it. A small dot on a number means
-          that segment has locks.
+          that segment has locks. Tap <b>Play cards</b> beside <b>On court</b> to view or adjust Offense, Defense and
+          Inbounding Stack diagrams for that five (<TopicLink id="play-cards">more about play cards</TopicLink>).
         </p>
         <Shot name="plan" />
         <h2>Grid</h2>
@@ -314,7 +318,9 @@ export const TOPICS: Topic[] = [
           The whole game at once: players down the side, segments across. A letter shows the position a player covers in
           that segment (G, F, C) and an empty cell means they sit. The last column is each player’s total, so you can
           check fairness at a glance. A ringed cell is locked in and ✕ is locked out. Tap a column heading to open that
-          segment.
+          segment. Below the grid, <b>Share plan as text</b> sends every lineup to Messages or Notes, and{' '}
+          <b>Game overview (PDF)</b> creates a printable 8.5 × 11 sheet with every segment’s lineup and play cards (Half 1
+          on top, Half 2 on bottom, keeping your saved play-card edits).
         </p>
         <Shot name="plan-grid" />
         <h2>Heads up</h2>
@@ -394,6 +400,72 @@ export const TOPICS: Topic[] = [
     ),
   },
   {
+    id: 'play-cards',
+    title: 'Play cards',
+    summary: 'Offense, defense zone overlays, inbounding stacks, and printable sheets.',
+    group: 'Before the game',
+    body: (
+      <>
+        <p>
+          Every five-player lineup has its own three-card half-court playbook — <b>Offense</b>, <b>Defense</b> and{' '}
+          <b>Inbounding Stack</b> — so you can show players exactly where to go in a huddle, before a game or during
+          practice. Tap <b>Play cards</b> on the Plan screen, on either card of the Game Day screen (<b>On court</b> or{' '}
+          <b>Up next</b>), or on any drill while running practice.
+        </p>
+        <p>
+          Swipe left or right (or use <b>‹ Back</b> / <b>Next ›</b>) to move between cards. Drag any player freely around
+          the court to sketch a play, and tap <b>↺ Reset</b> to snap everyone back to standard spacing. Swiping past the
+          last card, or tapping <b>Done</b>, returns to where you were.
+        </p>
+        <h2>Offense</h2>
+        <p>
+          Switch between <b>1-2-2</b> and <b>2-2-1</b> (next5 picks the one that fits the lineup’s positions to start).
+          Each player token shows their jersey number, short name and position.
+        </p>
+        <Shot name="playcards-offense" caption="Offense play card with 1-2-2 / 2-2-1 toggle and draggable tokens." />
+        <h2>Defense and zone overlays</h2>
+        <p>
+          Choose <b>2-3 Zone</b>, <b>3-2 Zone</b> or <b>Box &amp; 1</b>. Tap <b>Zones: Off</b> to turn{' '}
+          <b>Zones: On</b>: color-coded shaded areas show each defender’s zone, and a basketball appears on the court.
+          Drag the basketball or tap <b>L Corner</b>, <b>L Wing</b>, <b>Top</b>, <b>R Wing</b> or <b>R Corner</b> to show
+          how the zone shifts with the ball (in <b>Box &amp; 1</b>, the roaming spy stays put). Ball shifts are for
+          teaching and never overwrite your saved player positions.
+        </p>
+        <Shot name="playcards-defense" caption="2-3 Zone with Zones: On and the ball at Left Wing." />
+        <h2>Inbounding Stack</h2>
+        <p>
+          Pick <b>Left lane</b> or <b>Right lane</b> for baseline inbounding, or <b>Left side</b> / <b>Right side</b> for
+          sideline setups midway between half-court and the 3-point arc. If you rearrange the stack order, switching
+          between baseline and sideline keeps your custom order intact.
+        </p>
+        <ul>
+          <li>
+            <b>Arrows: On</b> shows directional cut arrows for all four stack players (recomputed automatically if you
+            drag players or mirror sides).
+          </li>
+          <li>
+            <b>▶ Play all</b> animates all four cuts at once; <b>Step 1→4</b> walks through them one player at a time.
+          </li>
+        </ul>
+        <Shot name="playcards-stack" caption="Inbounding Stack with Arrows: On, lane/sideline choices and step controls." />
+        <h2>Saved per lineup and printable</h2>
+        <p>
+          Your formation choices and custom player placements save automatically for each unique five-player lineup, so if
+          the same five play again later in the game — or when you share the game with an assistant — your cards come
+          with them. Tap <b>Game overview (PDF)</b> on the Plan <b>Grid</b> or in <b>Share game</b> to print an 8.5 × 11
+          sheet with every segment’s lineup and play cards (Half 1 on top, Half 2 on bottom, with your saved edits).
+        </p>
+        <h2>Play cards at practice</h2>
+        <p>
+          While running a practice, every drill has a <b>Play cards</b> button sharing one deck for that practice. It
+          starts with generic <b>Guard</b>, <b>Forward</b> and <b>Center</b> spots that adapt to the formation you pick;
+          tap <b>Players</b> to assign up to 5 attending players (or quick-fill from <b>Team A</b> / <b>Team B</b>), and{' '}
+          <b>Use positions</b> to switch back.
+        </p>
+      </>
+    ),
+  },
+  {
     id: 'rules',
     title: 'How the rotation is built',
     summary: 'The four rules, which one wins, and what “fair” means here.',
@@ -459,20 +531,24 @@ export const TOPICS: Topic[] = [
         <Shot name="gameday" />
         <ul>
           <li>
-            <b>At the top</b>: the segment you’re in (for example <b>Q1 · 2 of 2</b>) and a progress bar for the whole game.
+            <b>At the top</b>: the segment you’re in (for example <b>Q1 · 2 of 2</b>) and a clickable strip for every
+            segment (Q1–Q4). Tap any past or upcoming segment to <b>peek</b> at its lineup and play cards without
+            leaving the live game; tap <b>Live</b> or <b>Return to live</b> to jump right back.
           </li>
           <li>
-            <b>On court</b>: the five playing now, each with a position box (<b>G</b>, <b>F</b> or <b>C</b>). Players
-            coming off at the next sub are marked <b>OUT next</b>.
+            <b>On court</b>: the five playing now, each with their jersey number and position chip (<b>G</b>, <b>F</b> or{' '}
+            <b>C</b>). Players coming off at the next sub are marked <b>OUT</b>. Tap <b>Play cards</b> to pull up Offense,
+            Defense or Inbounding Stack for this five (<TopicLink id="play-cards">play cards</TopicLink>).
           </li>
           <li>
-            <b>Next</b>: the sub coming up. Each green <b>▲</b> player, with their jersey number, goes in at the position
-            shown, for the red <b>▼</b> player beside them. If someone already on the court changes position, it says so
-            underneath, for example “Emery moves to <b>F</b>”.
+            <b>Up next</b>: mirrors <b>On court</b> slot-for-slot so each row lines up with the player it replaces.
+            Incoming subs are highlighted in green with a red <b>for</b> pill naming who they replace and a green
+            position chip. Players staying in show <b>STAY</b> — and if they switch positions, their chip shows it (for
+            example <b>G→F</b>). <b>Up next</b> also has its own <b>Play cards</b> button for the upcoming rotation.
           </li>
         </ul>
         <Steps>
-          <li>At the sub, call the players marked ▲ in and ▼ out.</li>
+          <li>At the sub, call the incoming players in <b>Up next</b> in for the players marked <b>OUT</b>.</li>
           <li>
             Tap the big <b>Next</b> button. The screen moves on to the new segment.
           </li>
@@ -515,8 +591,8 @@ export const TOPICS: Topic[] = [
         </p>
         <h2>Send in someone else at the next sub</h2>
         <p>
-          Tap a green <b>▲</b> player and pick who goes in instead. Only the next lineup changes, and a later re-plan
-          keeps your pick.
+          Tap any player in <b>Up next</b> (incoming or staying) and pick who goes in instead. Only the next lineup
+          changes, and a later re-plan keeps your pick.
         </p>
         <h2>Injury, or a player leaves</h2>
         <p>
@@ -525,8 +601,8 @@ export const TOPICS: Topic[] = [
         </p>
         <h2>A rest</h2>
         <p>
-          Tap the player, then <b>Rest for 1, 2 or 3 segments</b>. They come back into the plan after that.{' '}
-          <b>Available again</b> brings them back early.
+          Tap the player, then pick <b>1</b>, <b>2</b> or <b>3</b> segments on the <b>Rest</b> card (starts next
+          segment). They come back into the plan after that. <b>Available again</b> brings them back early.
         </p>
         <h2>Late arrival</h2>
         <p>
@@ -670,6 +746,7 @@ export const TOPICS: Topic[] = [
           The plan shows the total against your target and whether you need the full court. If it runs long, the drills that won’t finish in time are outlined, with how far past your target each one ends. <b>Equipment</b> lists your
           team’s always-bring items (change them in the team’s Settings tab) plus what the drills need.
         </p>
+        <Shot name="practice-plan" caption="A practice plan with rotating stations, coaches and teams assigned." />
         <h2>Share it</h2>
         <p>
           <b>Coaches’ plan</b> is one detailed plan for every coach: each drill with its start and end time, who coaches it,
@@ -682,8 +759,9 @@ export const TOPICS: Topic[] = [
         <p>
           <b>Start practice</b> shows a big countdown for the current drill, with its coaching points and who’s in each
           group. <b>Pause</b>, <b>+1 min</b>, <b>Skip</b> and <b>Next</b> do what they say. It beeps at one minute left and
-          at zero, keeps the screen on, and keeps time even if you close the app. Beside the countdown, <b>Practice</b> shows how many minutes ahead (green) or behind (red) you’ll finish, against your start time plus the practice length. It goes by the clock on the wall, so a late start and time spent paused count. Tap 👍 or 👎 on a drill as you go. Tapped the wrong button? <b>↶ Undo</b> under the timer puts it back, and the timer screen warns you when you’re running late.
+          at zero, keeps the screen on, and keeps time even if you close the app. Beside the countdown, <b>Practice</b> shows how many minutes ahead (green) or behind (red) you’ll finish, against your start time plus the practice length. It goes by the clock on the wall, so a late start and time spent paused count. Tap 👍 or 👎 on a drill as you go, or tap <b>Play cards</b> on any drill to walk through Offense, Defense or Inbounding Stack (<TopicLink id="play-cards">more about play cards</TopicLink>). Tapped the wrong button? <b>↶ Undo</b> under the timer puts it back, and the timer screen warns you when you’re running late.
         </p>
+        <Shot name="practice-run" caption="Running practice: drill countdown, practice pace, rotating stations and Play cards." />
         <Tip>
           Beeps play on silent and with the phone locked. While it’s locked, your lock screen and Apple Watch show the
           drill, when it ends and what’s next, and the watch’s ⏯ and ⏭ pause or go to the next drill. Choose the sound and
@@ -715,7 +793,11 @@ export const TOPICS: Topic[] = [
             <b>Text a link</b>: for Messages, WhatsApp or email, when you’re not together.
           </li>
           <li>
-            <b>AirDrop a file</b>: when you’re standing together. Works with no signal.
+            <b>AirDrop a file</b>: when you’re standing together. Works with no signal. Also saves to Files.
+          </li>
+          <li>
+            <b>Game overview (PDF)</b>: creates a printable 8.5 × 11 sheet with every segment’s lineup and play cards
+            (Half 1 on top, Half 2 on bottom, with your saved play-card edits). Keeps control on this phone.
           </li>
         </ul>
         <h2>Opening a shared game</h2>
@@ -819,6 +901,12 @@ export const TOPICS: Topic[] = [
           <b>Appearance</b> and pick <b>Light</b> (clearer outdoors or in a bright room) or <b>Match phone</b> to follow
           your iPhone’s setting. In the Home Screen app, the clock and battery at the very top switch the next time you
           open next5.
+        </p>
+        <h2>Practice timer</h2>
+        <p>
+          Pick the sound for practice beeps (<b>Beep</b>, <b>Whistle</b>, <b>Chime</b> or <b>Buzzer</b>), turn{' '}
+          <b>Beep when the phone is locked</b> or <b>Tap my Apple Watch</b> on or off, and use <b>Test beep</b> or{' '}
+          <b>Test locked</b> to check them before heading to the gym.
         </p>
         <h2>Updates</h2>
         <p>
