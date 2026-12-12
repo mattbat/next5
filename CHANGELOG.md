@@ -4,6 +4,18 @@ What changed in each release of next5, in plain words for coaches. Newest first.
 
 Changes that are merged but not released yet wait as notes in [`changes/`](changes/README.md). See "Releases" in the README for how a release is made.
 
+## 0.10.0 (2026-12-12)
+
+### New
+
+- Export a printable 8.5 × 11 game overview PDF from Share game or the Plan grid (Half 1 on top, Half 2 on bottom, with connected quarter pairs and your saved play-card edits). Custom inbounding stack order now stays intact when switching between baseline and sideline stacks.
+
+### Improved
+
+- Cleaner Game Day screen: **Up next** now mirrors **On court** with all five players aligned slot-for-slot (highlighting incoming subs with a red **for** pill for who they replace, plus staying players and a **Play cards** button for the upcoming rotation). Tap any quarter segment at the top to peek at past or upcoming segments without leaving the live game.
+- Cleaner player actions sheet on Game Day: shows the player's jersey number and status pill at the top, a compact one-line **Rest** card with **1**, **2**, or **3** segment buttons that never wrap, and a clearer **Injured or leaving** action.
+- Player names now show as first name and last initial (for example, "Maya L.") everywhere outside the Roster tab, keeping lineups, play cards, stats, and practice screens easy to scan.
+
 ## 0.9.0 (2026-12-07)
 
 ### New
