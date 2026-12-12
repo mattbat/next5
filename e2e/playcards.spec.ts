@@ -91,13 +91,20 @@ test.describe('Play cards on iPhone', () => {
     // Start game and verify the exact same Q1 · 1 of 2 lineup still has Box & 1 and Left lane saved!
     await page.getByRole('button', { name: 'Start game' }).click();
     await expect(page.getByRole('heading', { name: 'Q1 · 1 of 2' })).toBeVisible();
-    await page.getByRole('button', { name: 'Play cards' }).click();
+    await page.getByRole('button', { name: 'Play cards for Q1 · 1 of 2' }).click();
     await expect(dialog).toBeVisible();
     await dialog.getByRole('button', { name: 'Next ›' }).click();
     await expect(dialog.getByRole('radio', { name: 'Box & 1' })).toBeChecked();
     await dialog.getByRole('button', { name: 'Next ›' }).click();
     await expect(dialog.getByRole('radio', { name: 'Left lane' })).toBeChecked();
     await dialog.getByRole('button', { name: 'Done' }).last().click();
+    await expect(dialog).toBeHidden();
+
+    // Up next rotation also has its own Play cards button.
+    await page.getByRole('button', { name: 'Play cards for Q1 · 2 of 2' }).click();
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByText('Q1 · 2 of 2')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Done' }).first().click();
     await expect(dialog).toBeHidden();
   });
 

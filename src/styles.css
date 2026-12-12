@@ -6,6 +6,7 @@
   --bg: #0b0f17;
   --surface: #141a26;
   --surface-2: #1c2433;
+  --surface-dim: #101520;
   --line: #273145;
   --text: #f4f6fb;
   --text-2: #a3adc2;
@@ -14,6 +15,7 @@
   --accent-press: #e2650b;
   --accent-ink: #1a0d02;
   --in: #22c55e;
+  --in-ink: #052e16;
   --in-bg: rgba(34, 197, 94, 0.14);
   --out: #f43f5e;
   --out-bg: rgba(244, 63, 94, 0.14);
@@ -24,6 +26,15 @@
   --warn-text: #fde68a;
   --warn-bg: rgba(251, 191, 36, 0.1);
   --out-surface: #3b0d17;
+  /* Opaque rose pill so red-over-green stays crisp in dark and light themes. */
+  --out-pill-bg: #3b111c;
+  --out-pill-border: rgba(244, 63, 94, 0.68);
+  --out-pill-text: #ffe4e6;
+  --peek: #38bdf8;
+  --peek-ink: #061420;
+  --peek-bg: rgba(56, 189, 248, 0.14);
+  --peek-border: rgba(56, 189, 248, 0.45);
+  --peek-text: #bae6fd;
   --accent-soft: rgba(255, 122, 26, 0.16);
   --backdrop: rgba(0, 0, 0, 0.55);
   --shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
@@ -41,6 +52,7 @@
   --bg: #f4f6fa;
   --surface: #ffffff;
   --surface-2: #e6eaf1;
+  --surface-dim: #edf0f6;
   --line: #d3d9e4;
   --text: #0b0f17;
   --text-2: #475266;
@@ -49,6 +61,7 @@
   --accent-press: #9a3412;
   --accent-ink: #ffffff;
   --in: #15803d;
+  --in-ink: #ffffff;
   --in-bg: rgba(21, 128, 61, 0.12);
   --out: #be123c;
   --out-bg: rgba(190, 18, 60, 0.1);
@@ -58,6 +71,14 @@
   --warn-text: #78350f;
   --warn-bg: rgba(217, 119, 6, 0.12);
   --out-surface: #ffe4e6;
+  --out-pill-bg: #ffe4e6;
+  --out-pill-border: rgba(190, 18, 60, 0.55);
+  --out-pill-text: #9f1239;
+  --peek: #0284c7;
+  --peek-ink: #ffffff;
+  --peek-bg: rgba(2, 132, 199, 0.11);
+  --peek-border: rgba(2, 132, 199, 0.42);
+  --peek-text: #075985;
   --accent-soft: rgba(194, 65, 12, 0.12);
   --backdrop: rgba(15, 23, 42, 0.4);
   --shadow: 0 10px 30px rgba(15, 23, 42, 0.18);
@@ -1227,136 +1248,323 @@ input[type='time']::-webkit-date-and-time-value {
    is the full screen height in a Home Screen app and the visible window
    height in Safari. */
 .game-day {
-  --footer-height: calc(clamp(56px, 8.5dvh, 72px) + 12px + max(12px, var(--safe-bottom)));
+  --footer-height: calc(clamp(56px, 8dvh, 70px) + 10px + max(12px, var(--safe-bottom)));
   display: flex;
   flex-direction: column;
   height: var(--app-height, 100dvh);
   min-height: 0;
-  padding-bottom: calc(var(--footer-height) + 8px);
+  padding-bottom: calc(var(--footer-height) + 6px);
   overflow: hidden;
 }
 
 .game-day > .topbar,
-.game-day > .progress {
+.game-day > .scrubber,
+.game-day > .peek-banner {
   flex: none;
 }
 
-.court,
-.changes {
-  display: flex;
-  flex: 0 1 auto;
-  flex-direction: column;
-  min-height: 0;
+.game-day > .topbar {
+  min-height: 46px;
+  margin-bottom: 4px;
 }
 
 .period-title {
-  font-size: 22px;
+  font-size: 21px;
   font-weight: 800;
 }
 
-.progress {
+/* Interactive quarter-grouped segment scrubber for peeking past & upcoming segments. */
+.scrubber {
+  display: flex;
+  gap: 4px;
+  margin: 0 0 clamp(6px, 1.1dvh, 10px);
+  align-items: stretch;
+  min-width: 0;
+}
+
+.scrubber-q {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.scrubber-q + .scrubber-q {
+  margin-left: 3px;
+}
+
+.scrubber-qlabel {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--text-3);
+  text-align: center;
+  line-height: 1.1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scrubber-pills {
   display: flex;
   gap: 3px;
-  margin: -2px 0 clamp(6px, 1.6dvh, 14px);
+  min-width: 0;
 }
 
-.progress span {
-  flex: 1;
-  height: 5px;
-  border-radius: 3px;
-  background: var(--surface-2);
+.scrubber-pill {
+  flex: 1 1 0;
+  min-width: 0;
+  height: clamp(22px, 3dvh, 26px);
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  display: grid;
+  place-items: center;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
 }
 
-.progress span[data-period-start] {
-  margin-left: 4px;
+.scrubber-pill.done {
+  background: var(--surface-dim);
+  border-color: transparent;
+  color: var(--text-3);
 }
 
-.progress span.done {
-  background: var(--text-3);
-}
-
-.progress span.now {
+.scrubber-pill.live {
   background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+.scrubber-pill.peeking {
+  background: var(--peek);
+  border-color: var(--peek);
+  color: var(--peek-ink);
+}
+
+/* Compact ribbon shown while peeking a non-live segment. */
+.peek-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 clamp(5px, 0.9dvh, 8px);
+  padding: 4px 10px;
+  border-radius: 9px;
+  background: var(--peek-bg);
+  border: 1px solid var(--peek-border);
+  color: var(--peek-text);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.peek-banner button {
+  flex: none;
+  border: none;
+  border-radius: 999px;
+  padding: 2px 10px;
+  background: var(--peek);
+  color: var(--peek-ink);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+/* Twin framed cards: On court (active) and Up next (staged). */
+.gd-card {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+  padding: clamp(6px, 1.1dvh, 10px) clamp(8px, 2.2vw, 10px);
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--surface-dim);
+}
+
+.gd-card.is-active {
+  border-color: color-mix(in srgb, var(--accent) 42%, transparent);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--accent) 7%, transparent) 0%,
+    var(--surface-dim) 45%
+  );
+}
+
+.gd-card.is-peek {
+  border-color: var(--peek-border);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--peek) 9%, transparent) 0%,
+    var(--surface-dim) 45%
+  );
+}
+
+.gd-card.is-next {
+  border-style: dashed;
+  border-color: var(--line);
 }
 
 .court h2,
 .changes h2 {
-  margin: 0 0 8px;
-  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 12px;
+  font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--text-2);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.live-dot,
+.peek-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.live-dot {
+  background: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.peek-dot {
+  background: var(--peek);
+  box-shadow: 0 0 0 3px var(--peek-bg);
+}
+
+.game-day .court-head {
+  margin: 0 0 clamp(4px, 0.9dvh, 8px);
+  padding: 0 2px;
+}
+
+.play-open-btn.next {
+  color: var(--in);
+  border-color: color-mix(in srgb, var(--in) 45%, transparent);
+  background: var(--in-bg);
+}
+
+.play-open-btn.peek {
+  color: var(--peek);
+  border-color: var(--peek-border);
+  background: var(--peek-bg);
 }
 
 .court h2,
 .changes h2,
-.no-change,
-.switches {
+.no-change {
   flex: none;
 }
 
 .court ul,
 .changes ul {
   display: flex;
-  flex: 0 1 auto;
+  flex: 1 1 0;
   flex-direction: column;
+  gap: clamp(3px, 0.55dvh, 5px);
   min-height: 0;
   list-style: none;
   margin: 0;
   padding: 0;
 }
 
-.court li {
+.court li,
+.changes li.next-row {
   display: flex;
-  flex: 0 1 52px;
-  min-height: 34px;
-  margin-bottom: 4px;
-  border-radius: 12px;
+  flex: 1 1 0;
+  min-height: 28px;
+  max-height: 54px;
+  border-radius: 11px;
   background: var(--surface);
-  transition: opacity 200ms ease;
+  border: 1px solid transparent;
+  transition: opacity 180ms ease;
 }
 
-/* Tapping a player on the court opens their actions (sub out, injured, rest). */
+/* Tapping a player opens their actions (On court) or next-lineup chooser (Up next). */
 .row-btn {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: clamp(8px, 2vw, 11px);
   width: 100%;
   min-width: 0;
-  padding: 0 14px;
+  padding: 0 clamp(8px, 2.6vw, 12px);
   border: none;
   border-radius: inherit;
   background: none;
   color: inherit;
   text-align: left;
+  overflow: hidden;
 }
 
-.row-btn:active,
-button.sub-in:active {
-  filter: brightness(1.25);
+.row-btn:not(.static):active {
+  filter: brightness(1.22);
 }
 
-.court li .jersey {
-  width: clamp(28px, 4.5dvh, 36px);
-  height: clamp(26px, 4.5dvh, 36px);
+.row-btn.static {
+  cursor: default;
+}
+
+.game-day li .jersey {
+  width: clamp(24px, 3.8dvh, 34px);
+  height: clamp(22px, 3.6dvh, 32px);
+  border-radius: 8px;
+  font-size: clamp(13px, 1.9dvh, 15px);
 }
 
 .court li.leaving {
-  background: linear-gradient(90deg, var(--out-bg), var(--surface) 70%);
+  background: linear-gradient(90deg, var(--out-bg), var(--surface) 72%);
+}
+
+.changes li.incoming {
+  background: var(--in-bg);
+  border-color: color-mix(in srgb, var(--in) 45%, transparent);
+  border-left: 3px solid var(--in);
+}
+
+.changes li.incoming .jersey {
+  background: var(--in);
+  border-color: var(--in);
+  color: var(--in-ink);
+}
+
+.changes li.staying {
+  background: var(--surface);
+  opacity: 0.72;
+}
+
+.changes li.staying .court-name {
+  font-weight: 600;
 }
 
 .court-name {
-  flex: 1;
-  font-size: 19px;
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: clamp(15px, 2.2dvh, 18px);
   font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .badge {
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 800;
-  letter-spacing: 0.04em;
-  padding: 3px 7px;
+  letter-spacing: 0.03em;
+  padding: 2px 7px;
   border-radius: 6px;
+  white-space: nowrap;
+  flex: none;
 }
 
 .badge.out {
@@ -1364,42 +1572,57 @@ button.sub-in:active {
   color: #fff;
 }
 
+.badge.stay {
+  background: var(--surface-2);
+  color: var(--text-3);
+}
+
+/* Red replacement pill over green incoming row. */
+.badge.replaces-out {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  max-width: 44%;
+  background: var(--out-pill-bg);
+  border: 1px solid var(--out-pill-border);
+  color: var(--out-pill-text);
+  font-weight: 700;
+  flex: 0 1 auto;
+  overflow: hidden;
+}
+
+.badge.replaces-out .for-word {
+  color: var(--out);
+  font-weight: 800;
+  flex: none;
+}
+
+.badge.replaces-out .rep-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chip.switch-pos {
+  background: var(--warn-bg);
+  color: var(--warn);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 45%, transparent);
+  padding: 0 6px;
+}
+
 .changes {
-  margin-top: clamp(8px, 2dvh, 18px);
+  margin-top: clamp(6px, 1.2dvh, 10px);
 }
 
 .no-change {
-  margin: 0;
+  margin: auto 0;
   padding: 14px;
   border-radius: 12px;
   background: var(--surface);
   color: var(--text-2);
-}
-
-.sub {
-  display: grid;
-  grid-template-columns: 1.25fr 1fr;
-  gap: 6px;
-  flex: 0 1 56px;
-  min-height: 34px;
-  margin-bottom: 6px;
-}
-
-.sub-in,
-.sub-out {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 0;
-  padding: 0 12px;
-  border-radius: 12px;
-  min-width: 0;
-}
-
-button.sub-in {
-  color: inherit;
-  font: inherit;
-  text-align: left;
+  text-align: center;
+  font-size: 15px;
 }
 
 /* Shown when someone marked out or resting is still in an upcoming lineup. */
@@ -1529,58 +1752,6 @@ button.sub-in {
   font-size: 15px;
 }
 
-.sub-in {
-  background: var(--in-bg);
-  border: 1px solid color-mix(in srgb, var(--in) 45%, transparent);
-}
-
-.sub-out {
-  background: var(--out-bg);
-  border: 1px solid color-mix(in srgb, var(--out) 40%, transparent);
-}
-
-.arrow {
-  font-size: 13px;
-}
-
-.arrow.in {
-  color: var(--in);
-}
-
-.arrow.out {
-  color: var(--out);
-}
-
-.sub-name {
-  font-size: 18px;
-  font-weight: 800;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* Jersey numbers in the IN/OUT pairs, so two players with the same name can't be confused (B5). */
-.sub-num {
-  flex: none;
-  font-size: 14px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  opacity: 0.7;
-}
-
-.sub-pos {
-  margin-left: auto;
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--in);
-}
-
-.switches {
-  color: var(--text-2);
-  font-size: 15px;
-  margin: 6px 0 0;
-}
-
 /* Buttons are pinned to the bottom of the screen, just clear of the home
    indicator on Face ID iPhones (12px elsewhere). */
 .game-footer {
@@ -1592,49 +1763,130 @@ button.sub-in {
   gap: 10px;
   max-width: 560px;
   margin: 0 auto;
-  padding: 12px 16px max(12px, var(--safe-bottom));
+  padding: 10px 16px max(12px, var(--safe-bottom));
   background: var(--bg);
 }
 
 .game-footer .undo {
-  min-height: clamp(56px, 8.5dvh, 72px);
-  padding: 0 18px;
+  min-height: clamp(56px, 8dvh, 70px);
+  padding: 0 16px;
 }
 
 .game-footer .next {
   flex: 1;
-  min-height: clamp(56px, 8.5dvh, 72px);
-  font-size: 24px;
+  min-height: clamp(56px, 8dvh, 70px);
+  font-size: 22px;
   letter-spacing: 0.02em;
 }
 
-/* Very short screens (a small phone in Safari with its toolbars showing). */
+.game-footer .next.return-live {
+  background: var(--peek);
+  color: var(--peek-ink);
+  font-size: 16px;
+  letter-spacing: 0;
+}
+
+/* Very short screens (a small phone in Safari with its toolbars showing):
+   auto-compact padding, scrubber, and row chrome so everything fits with zero scrolling. */
 @media (max-height: 600px) {
+  .screen.game-day {
+    --footer-height: calc(56px + 6px + max(8px, var(--safe-bottom)));
+    padding-top: calc(var(--safe-top) + 4px);
+    padding-bottom: calc(var(--footer-height) + 4px);
+  }
+
   .game-day > .topbar {
-    min-height: 44px;
+    min-height: 36px;
+    margin-bottom: 2px;
+  }
+
+  .period-title {
+    font-size: 18px;
+  }
+
+  .scrubber {
     margin-bottom: 4px;
+    gap: 3px;
+  }
+
+  .scrubber-q {
+    gap: 1px;
+  }
+
+  .scrubber-qlabel {
+    font-size: 9px;
+  }
+
+  .scrubber-pill {
+    height: 18px;
+    font-size: 10.5px;
+    border-radius: 5px;
+  }
+
+  .peek-banner {
+    margin-bottom: 3px;
+    padding: 2px 8px;
+    font-size: 11px;
+  }
+
+  .gd-card {
+    padding: 4px 6px;
+    border-radius: 12px;
+  }
+
+  .changes {
+    margin-top: 5px;
+  }
+
+  .game-day .court-head {
+    margin-bottom: 3px;
   }
 
   .court h2,
   .changes h2 {
-    margin-bottom: 4px;
-    font-size: 12px;
+    font-size: 11px;
+  }
+
+  .court ul,
+  .changes ul {
+    gap: 2px;
   }
 
   .court li,
-  .sub {
+  .changes li.next-row {
     min-height: 28px;
-    margin-bottom: 3px;
+    border-radius: 8px;
   }
 
-  .court li .jersey {
-    width: 28px;
-    height: 26px;
+  .game-day li .jersey {
+    width: 24px;
+    height: 22px;
+    font-size: 12px;
+    border-radius: 6px;
+  }
+
+  .court-name {
     font-size: 14px;
   }
 
+  .badge {
+    font-size: 10px;
+    padding: 1px 5px;
+  }
+
+  .game-day .chip {
+    min-width: 22px;
+    height: 20px;
+    font-size: 11px;
+  }
+
   .game-footer {
-    padding-top: 8px;
+    padding: 6px 16px max(8px, var(--safe-bottom));
+  }
+
+  .game-footer .undo,
+  .game-footer .next {
+    min-height: 56px;
   }
 }
 

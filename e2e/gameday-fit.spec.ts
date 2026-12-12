@@ -54,6 +54,18 @@ for (const size of SIZES) {
       // Rows may shrink to fit, but names must stay readable.
       const row = await rows.first().boundingBox();
       expect(row!.height).toBeGreaterThanOrEqual(28);
+      // Up next Play cards button is visible without scrolling.
+      await expect(page.getByRole('button', { name: 'Play cards for Q1 · 2 of 2' })).toBeInViewport({ ratio: 1 });
+
+      // Peeking an upcoming segment (with the peek banner shown) also fits on one screen.
+      await page.getByRole('button', { name: 'Q3 · 1 of 2' }).click();
+      await expect(page.getByRole('button', { name: 'Return to live (Q1 · 1 of 2)' })).toBeInViewport({ ratio: 1 });
+      const peekScroll = await page.evaluate(() => ({
+        vertical: document.documentElement.scrollHeight - window.innerHeight,
+        horizontal: document.documentElement.scrollWidth - window.innerWidth,
+      }));
+      expect(peekScroll.vertical, 'peek mode scrolls vertically').toBeLessThanOrEqual(0);
+      expect(peekScroll.horizontal, 'peek mode scrolls sideways').toBeLessThanOrEqual(0);
     });
   });
 }

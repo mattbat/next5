@@ -176,7 +176,7 @@ test('handles an injury, re-plans, and goes to overtime', async ({ page }) => {
   const next = page.getByRole('button', { name: 'Next' });
   for (let i = 0; i < 7; i++) await next.click();
   await page.getByRole('button', { name: '+ OT' }).click();
-  await expect(page.getByRole('heading', { name: 'Next: OT1' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Up next · OT1' })).toBeVisible();
   await next.click();
   await expect(page.getByRole('heading', { name: 'OT1' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'On court now' })).not.toContainText(injured);
