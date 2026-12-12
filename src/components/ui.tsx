@@ -166,11 +166,14 @@ export function Empty({ children }: { children: ReactNode }) {
 /** A bottom sheet (iOS style) for editing without leaving the screen. */
 export function Sheet({
   title,
+  header,
   onClose,
   className,
   children,
 }: {
   title: string;
+  /** Custom heading block on the left of the sheet header; `title` still labels the dialog. */
+  header?: ReactNode;
   onClose: () => void;
   className?: string;
   children: ReactNode;
@@ -182,7 +185,7 @@ export function Sheet({
     <div className={className ? `sheet-backdrop ${className}` : 'sheet-backdrop'} onClick={onClose}>
       <div ref={ref} className="sheet" role="dialog" aria-label={title} onClick={(e) => e.stopPropagation()}>
         <div className="sheet-head">
-          <h2>{title}</h2>
+          {header ?? <h2>{title}</h2>}
           <button type="button" className="link" onClick={onClose}>
             Done
           </button>

@@ -566,6 +566,7 @@ function Live({
         <PlayerActionsSheet
           game={game}
           player={player(sheet.playerId)!}
+          positions={team.positions}
           onAction={(action) => onPlayerAction(sheet.playerId, action)}
           onClose={close}
         />

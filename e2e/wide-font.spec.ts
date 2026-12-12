@@ -65,6 +65,7 @@ test('every screen fits a narrow phone even with a wide font', async ({ page }) 
   await expectFits(page, 'Game changes menu');
   await page.getByRole('button', { name: 'Done' }).click();
   await page.getByRole('button', { name: /: change$/ }).first().click();
+  await expectFits(page, 'Game Day: player actions');
   await page.getByRole('button', { name: 'Sub out now' }).click();
   await expectFits(page, 'Sub chooser');
   await page.getByRole('button', { name: 'Done' }).click();
