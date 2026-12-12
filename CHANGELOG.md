@@ -4,6 +4,12 @@ What changed in each release of next5, in plain words for coaches. Newest first.
 
 Changes that are merged but not released yet wait as notes in [`changes/`](changes/README.md). See "Releases" in the README for how a release is made.
 
+## 0.10.1 (2026-12-12)
+
+### Improved
+
+- Updated the in-app guide and refreshed all help screenshots for the redesigned Game Day screen, Play cards (Offense, Defense zone overlays, and Inbounding Stack), printable 8.5 × 11 game overview PDF, and Practice planning.
+
 ## 0.10.0 (2026-12-12)
 
 ### New
