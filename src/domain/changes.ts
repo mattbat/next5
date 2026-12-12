@@ -13,6 +13,7 @@ import {
 } from '../engine';
 import type { Game, GameEvent, Player, PlayerStatus, Position, Team } from '../data/types';
 import { activeLocks, describeError, describeWarning, segmentLabel, toEnginePlayers } from './game';
+import { displayPlayerName } from './playerName';
 
 /**
  * Game-day changes (REQUIREMENTS.md D3–D6, D11): swaps, player status,
@@ -69,7 +70,10 @@ function slotsFor(game: Game, team: Team): string[] {
 }
 
 function nameOf(roster: Player[], id: PlayerId): string {
-  return roster.find((p) => p.id === id)?.name ?? 'That player';
+  return displayPlayerName(
+    roster.find((p) => p.id === id),
+    'That player',
+  );
 }
 
 /** Something a hand-picked swap breaks. Swaps are allowed anyway; the coach is warned first. */

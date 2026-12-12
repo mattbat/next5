@@ -1,6 +1,7 @@
 import { Sheet } from '../components/ui';
 import type { Lock } from '../engine';
 import type { Player } from '../data/types';
+import { shortPlayerName } from '../domain/playerName';
 
 /** What can be done with one player in one segment of the plan (G6, G9). */
 export type PlanAction =
@@ -33,7 +34,7 @@ export function PlanPlayerSheet({
   const locked = lock === 'in' ? ' Locked in.' : lock === 'out' ? ' Locked out.' : '';
 
   return (
-    <Sheet title={player.name} onClose={onClose}>
+    <Sheet title={shortPlayerName(player.name)} onClose={onClose}>
       <p className="hint">
         {where}
         {locked}

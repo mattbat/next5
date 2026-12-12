@@ -69,6 +69,15 @@ describe('planText (E2)', () => {
     const text = planText(game, team, roster);
     expect(text).not.toMatch(/Go-To|Rising|Steady/);
   });
+
+  it('shortens "First Last" player names to first name and last initial', () => {
+    const fullRoster = roster.map((p, i) => ({ ...p, name: `${p.name} ${['Miller', 'Adams', 'Lin', 'Park', 'Reed', 'Cole'][i]}` }));
+    const text = planText(game, team, fullRoster);
+    expect(text).toContain('#11 Ava A. G, #10 Zoe M. G, #13 Lena P. F, #12 Maya L. F, #14 Rae R. F');
+    expect(text).toContain('Segments each: Ava A. 2, Ivy C. 1, Lena P. 2, Maya L. 2, Rae R. 1, Zoe M. 2');
+    expect(text).not.toContain('Miller');
+    expect(text).not.toContain('Adams');
+  });
 });
 
 describe('formatGameDate (D4)', () => {

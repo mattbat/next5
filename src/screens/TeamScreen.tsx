@@ -18,6 +18,7 @@ import { createGame, deleteTeam, setTeamArchived, sharedAway, updateTeam } from 
 import { shareCsv } from '../data/share';
 import type { Game, Player, Team } from '../data/types';
 import { formatGameDate } from '../domain/game';
+import { displayPlayerName } from '../domain/playerName';
 import { alwaysBring } from '../domain/practice';
 import { seasonStats, seasonStatsCsv } from '../domain/stats';
 import { gamePath, navigate, paths } from '../router';
@@ -207,7 +208,7 @@ function SeasonStats({ team, players, games }: { team: Team; players: Player[]; 
   const [message, setMessage] = useState<string | null>(null);
   const finished = games.filter((g) => g.status === 'final').length;
   const rows = seasonStats(games, players);
-  const name = (id: string) => players.find((p) => p.id === id)?.name ?? 'Unknown';
+  const name = (id: string) => displayPlayerName(players.find((p) => p.id === id));
 
   const exportCsv = async () => {
     const date = new Date().toISOString().slice(0, 10);

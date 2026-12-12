@@ -4,6 +4,7 @@ import { deleteGame, getGame, toggleAttending, updateGame } from '../data/repo';
 import { useGameData } from '../hooks/useGameData';
 import type { Game, Player, Team } from '../data/types';
 import { describeError, planGame, segmentCount } from '../domain/game';
+import { shortPlayerName } from '../domain/playerName';
 import { navigate, paths } from '../router';
 import { RULE_HELP } from './ruleHelp';
 import { HelpLink } from '../help/parts';
@@ -73,21 +74,24 @@ function Setup({ game, team, roster }: { game: Game; team: Team; roster: Player[
           <Section title={`Attending (${game.attending.length})`}>
             {players.length === 0 && <Empty>This team has no players yet. Add them on the team's Roster tab.</Empty>}
             <ul className="list">
-              {players.map((p) => (
-                <li key={p.id}>
-                  <label className="list-item check">
-                    <Jersey number={p.number} />
-                    <span className="list-title">{p.name}</span>
-                    <input
-                      type="checkbox"
-                      checked={game.attending.includes(p.id)}
-                      onChange={() => void toggleAttending(game.id, p.id)}
-                      aria-label={`${p.name} attending`}
-                    />
-                    <span className="checkmark" aria-hidden />
-                  </label>
-                </li>
-              ))}
+              {players.map((p) => {
+                const label = shortPlayerName(p.name);
+                return (
+                  <li key={p.id}>
+                    <label className="list-item check">
+                      <Jersey number={p.number} />
+                      <span className="list-title">{label}</span>
+                      <input
+                        type="checkbox"
+                        checked={game.attending.includes(p.id)}
+                        onChange={() => void toggleAttending(game.id, p.id)}
+                        aria-label={`${label} attending`}
+                      />
+                      <span className="checkmark" aria-hidden />
+                    </label>
+                  </li>
+                );
+              })}
             </ul>
           </Section>
 

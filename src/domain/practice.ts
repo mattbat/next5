@@ -1,6 +1,7 @@
 import { DEFAULT_ALWAYS_BRING } from '../data/starterDrills';
 import type { Drill, Player, Practice, PracticeBlock, Station, StationGroup, Team } from '../data/types';
 import { formatGameDate } from './game';
+import { shortPlayerName } from './playerName';
 
 /**
  * Practice planning (REQUIREMENTS.md PR1–PR11): totals, equipment,
@@ -674,11 +675,12 @@ export function heading(practice: Practice, team: Team): string {
 }
 
 export function names(ids: string[], roster: Player[]): string {
-  const byId = new Map(roster.map((p) => [p.id, p.name]));
+  const byId = new Map(roster.map((p) => [p.id, p]));
   return ids
     .map((id) => byId.get(id))
-    .filter((n): n is string => !!n)
-    .sort((a, b) => a.localeCompare(b))
+    .filter((p): p is Player => !!p)
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((p) => shortPlayerName(p.name))
     .join(', ');
 }
 

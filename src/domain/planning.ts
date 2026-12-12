@@ -2,6 +2,7 @@ import { canCover, generatePlan, requiredSlots, type Lineup, type Lock, type Pla
 import type { Game, Player, Team } from '../data/types';
 import { changedSegments, warningKey } from './changes';
 import { activeLocks, describeError, segmentLabel, toEnginePlayers } from './game';
+import { displayPlayerName } from './playerName';
 
 /**
  * Pregame plan editing (REQUIREMENTS.md G6–G9): locks, swaps and regenerating
@@ -144,7 +145,11 @@ export function swapInPlan(
   inId: PlayerId,
 ): PlanEdit {
   const lineup = game.plan[segment];
-  const name = (id: PlayerId) => roster.find((p) => p.id === id)?.name ?? 'That player';
+  const name = (id: PlayerId) =>
+    displayPlayerName(
+      roster.find((p) => p.id === id),
+      'That player',
+    );
   if (!lineup?.some((s) => s.playerId === outId)) {
     return { ok: false, message: `${name(outId)} isn't on the court then.` };
   }

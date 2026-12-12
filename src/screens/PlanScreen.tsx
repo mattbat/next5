@@ -6,6 +6,7 @@ import { shareText } from '../data/share';
 import type { Game, Player, Team } from '../data/types';
 import { benchFor } from '../domain/changes';
 import { lineupKey } from '../domain/playCards';
+import { displayPlayerName, shortPlayerName } from '../domain/playerName';
 import { planText } from '../domain/planText';
 import { describeError, describeWarning, planGame, segmentLabel, sortLineup, startGame } from '../domain/game';
 import {
@@ -83,8 +84,8 @@ function Plan({ game, team, roster, byId }: { game: Game; team: Team; roster: Pl
   const [sentMessage, setSentMessage] = useState<string | null>(null);
   const [textMessage, setTextMessage] = useState<string | null>(null);
 
-  const names = new Map(roster.map((p) => [p.id, p.name]));
-  const name = (id: string) => byId.get(id)?.name ?? 'Unknown';
+  const names = new Map(roster.map((p) => [p.id, shortPlayerName(p.name)]));
+  const name = (id: string) => displayPlayerName(byId.get(id));
   const short = (positionId: string | null) =>
     positionId === null ? '•' : (team.positions.find((p) => p.id === positionId)?.short ?? positionId);
   const positionName = (positionId: string | null) =>
@@ -412,23 +413,26 @@ function Plan({ game, team, roster, byId }: { game: Game; team: Team; roster: Pl
 
           <h3 className="sheet-sub">Bench</h3>
           <ul className="lineup bench" aria-label="Bench">
-            {bench.map((p) => (
-              <li key={p.id}>
-                <button
-                  type="button"
-                  className="row-btn"
-                  disabled={!isPlanned}
-                  aria-label={`${p.name}, on the bench${lockOf(game, at, p.id) === 'out' ? ', locked out' : ''}`}
-                  onClick={() => setSheet({ kind: 'player', playerId: p.id })}
-                >
-                  <Jersey number={p.number} />
-                  <span className="court-name">{p.name}</span>
-                  {lockBadge(p.id)}
-                  {/* What they could come in at, to help pick a swap. */}
-                  <PositionChips skills={p.skills} positions={team.positions} />
-                </button>
-              </li>
-            ))}
+            {bench.map((p) => {
+              const label = shortPlayerName(p.name);
+              return (
+                <li key={p.id}>
+                  <button
+                    type="button"
+                    className="row-btn"
+                    disabled={!isPlanned}
+                    aria-label={`${label}, on the bench${lockOf(game, at, p.id) === 'out' ? ', locked out' : ''}`}
+                    onClick={() => setSheet({ kind: 'player', playerId: p.id })}
+                  >
+                    <Jersey number={p.number} />
+                    <span className="court-name">{label}</span>
+                    {lockBadge(p.id)}
+                    {/* What they could come in at, to help pick a swap. */}
+                    <PositionChips skills={p.skills} positions={team.positions} />
+                  </button>
+                </li>
+              );
+            })}
           </ul>
 
           {isPlanned && (
@@ -489,7 +493,7 @@ function Plan({ game, team, roster, byId }: { game: Game; team: Team; roster: Pl
               <tbody>
                 {players.map((p) => (
                   <tr key={p.id}>
-                    <th className="name-col">{p.name}</th>
+                    <th className="name-col">{shortPlayerName(p.name)}</th>
                     {game.plan.map((l, i) => {
                       const slot = l.find((s) => s.playerId === p.id);
                       const sl = segmentLabel(game.format, i);

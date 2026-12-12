@@ -31,6 +31,7 @@ import {
   type DrillIndex,
 } from '../domain/practice';
 import { formatGameDate } from '../domain/game';
+import { shortPlayerName } from '../domain/playerName';
 import { coachesPlan, coachesPlanText } from '../domain/practicePlan';
 import { useBlockDrag } from '../hooks/useBlockDrag';
 import { usePracticeData } from '../hooks/usePracticeData';
@@ -310,25 +311,28 @@ function PlayersSheet({
         <>
           <p className="hint">A player is in one drill at a time in this block. Ticking someone moves them here.</p>
           <ul className="list">
-            {attending.map((p) => (
-              <li key={p.id}>
-                <label className="list-item check">
-                  <Jersey number={p.number} />
-                  <span className="list-title">
-                    {p.name}
-                    {elsewhere.has(p.id) && !picked.includes(p.id) && <span className="list-sub">In another drill</span>}
-                  </span>
-                  <PositionChips skills={p.skills} positions={team.positions} />
-                  <input
-                    type="checkbox"
-                    checked={picked.includes(p.id)}
-                    onChange={() => void toggleStationPlayer(practice.id, blockId, index, p.id)}
-                    aria-label={`${p.name} in this drill`}
-                  />
-                  <span className="checkmark" aria-hidden />
-                </label>
-              </li>
-            ))}
+            {attending.map((p) => {
+              const label = shortPlayerName(p.name);
+              return (
+                <li key={p.id}>
+                  <label className="list-item check">
+                    <Jersey number={p.number} />
+                    <span className="list-title">
+                      {label}
+                      {elsewhere.has(p.id) && !picked.includes(p.id) && <span className="list-sub">In another drill</span>}
+                    </span>
+                    <PositionChips skills={p.skills} positions={team.positions} />
+                    <input
+                      type="checkbox"
+                      checked={picked.includes(p.id)}
+                      onChange={() => void toggleStationPlayer(practice.id, blockId, index, p.id)}
+                      aria-label={`${label} in this drill`}
+                    />
+                    <span className="checkmark" aria-hidden />
+                  </label>
+                </li>
+              );
+            })}
           </ul>
           {idleNames && <p className="hint">Not in a drill yet: {idleNames}</p>}
         </>
@@ -660,21 +664,24 @@ function Attendance({ practice, roster }: { practice: Practice; roster: Player[]
     >
       {open && (
         <ul className="list">
-          {players.map((p) => (
-            <li key={p.id}>
-              <label className="list-item check">
-                <Jersey number={p.number} />
-                <span className="list-title">{p.name}</span>
-                <input
-                  type="checkbox"
-                  checked={practice.attending.includes(p.id)}
-                  onChange={() => void togglePracticeAttending(practice.id, p.id)}
-                  aria-label={`${p.name} attending`}
-                />
-                <span className="checkmark" aria-hidden />
-              </label>
-            </li>
-          ))}
+          {players.map((p) => {
+            const label = shortPlayerName(p.name);
+            return (
+              <li key={p.id}>
+                <label className="list-item check">
+                  <Jersey number={p.number} />
+                  <span className="list-title">{label}</span>
+                  <input
+                    type="checkbox"
+                    checked={practice.attending.includes(p.id)}
+                    onChange={() => void togglePracticeAttending(practice.id, p.id)}
+                    aria-label={`${label} attending`}
+                  />
+                  <span className="checkmark" aria-hidden />
+                </label>
+              </li>
+            );
+          })}
         </ul>
       )}
     </Section>
@@ -700,19 +707,21 @@ function ScrimmageTeams({ practice, roster, disabled }: { practice: Practice; ro
           .map((id) => byId.get(id))
           .filter((p): p is Player => !!p)
           .sort((a, b) => a.name.localeCompare(b.name))
-          .map((p) => (
-            <li key={p.id}>
-              <button
-                type="button"
-                className="team-player"
-               
-                aria-label={`Move ${p.name} to team ${team === 'A' ? 'B' : 'A'}`}
-                onClick={() => setTeams(movePlayer(practice.teams, p.id))}
-              >
-                {p.name}
-              </button>
-            </li>
-          ))}
+          .map((p) => {
+            const label = shortPlayerName(p.name);
+            return (
+              <li key={p.id}>
+                <button
+                  type="button"
+                  className="team-player"
+                  aria-label={`Move ${label} to team ${team === 'A' ? 'B' : 'A'}`}
+                  onClick={() => setTeams(movePlayer(practice.teams, p.id))}
+                >
+                  {label}
+                </button>
+              </li>
+            );
+          })}
       </ul>
     </div>
   );
@@ -755,7 +764,7 @@ function ScrimmageTeams({ practice, roster, disabled }: { practice: Practice; ro
                 <span key={p.id}>
                   {i > 0 && ', '}
                   <button type="button" className="link inline" onClick={() => setTeams(movePlayer(practice.teams, p.id))}>
-                    {p.name}
+                    {shortPlayerName(p.name)}
                   </button>
                 </span>
               ))}

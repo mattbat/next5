@@ -1,5 +1,6 @@
 import type { Game, Player, Team } from '../data/types';
 import { formatGameDate, segmentLabel, sortLineup } from './game';
+import { displayPlayerName, shortPlayerName } from './playerName';
 
 /**
  * The whole plan as plain text (E2), for a message, Notes or printing: a
@@ -14,7 +15,7 @@ export function planText(game: Game, team: Team, roster: Player[]): string {
   const short = (id: string | null) => (id === null ? '' : ` ${team.positions.find((p) => p.id === id)?.short ?? id}`);
   const who = (id: string) => {
     const player = byId.get(id);
-    return `${player?.number ? `#${player.number} ` : ''}${player?.name ?? 'Unknown'}`;
+    return `${player?.number ? `#${player.number} ` : ''}${displayPlayerName(player)}`;
   };
 
   const heading = [`${team.name}: ${game.opponent ? `vs ${game.opponent}` : 'game'}`, formatGameDate(game.date)];
@@ -28,7 +29,7 @@ export function planText(game: Game, team: Team, roster: Player[]): string {
     .map((id) => byId.get(id))
     .filter((p): p is Player => p !== undefined)
     .sort((a, b) => a.name.localeCompare(b.name))
-    .map((p) => `${p.name} ${game.plan.filter((l) => l.some((s) => s.playerId === p.id)).length}`);
+    .map((p) => `${shortPlayerName(p.name)} ${game.plan.filter((l) => l.some((s) => s.playerId === p.id)).length}`);
 
   return [heading.join(' · '), '', ...lines, '', `Segments each: ${totals.join(', ')}`, ''].join('\n');
 }

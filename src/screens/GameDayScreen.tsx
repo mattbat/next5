@@ -6,6 +6,7 @@ import { saveGame, sharedAway, updateGamePlayCards } from '../data/repo';
 import { shareCsv } from '../data/share';
 import type { Game, GameEvent, Player, Team } from '../data/types';
 import { lineupKey } from '../domain/playCards';
+import { displayPlayerName, shortPlayerName } from '../domain/playerName';
 import {
   addSegments,
   benchFor,
@@ -99,7 +100,7 @@ function SharedLive({ game, team, byId }: { game: Game; team: Team; byId: Map<st
           {current.map((slot) => (
             <li key={slot.playerId} className="list-item static">
               <Jersey number={byId.get(slot.playerId)?.number ?? ''} />
-              <span className="list-title">{byId.get(slot.playerId)?.name ?? 'Unknown'}</span>
+              <span className="list-title">{displayPlayerName(byId.get(slot.playerId))}</span>
               <PositionChip id={slot.positionId} positions={team.positions} />
             </li>
           ))}
@@ -160,7 +161,7 @@ function Live({
   // Full position names for VoiceOver labels; the screen shows G / F / C chips.
   const position = (id: string | null) => (id === null ? '' : (team.positions.find((p) => p.id === id)?.name ?? id));
   const player = (id: string) => byId.get(id);
-  const name = (id: string) => player(id)?.name ?? 'Unknown';
+  const name = (id: string) => displayPlayerName(player(id));
   const jersey = (id: string) => (player(id)?.number ? ` #${player(id)!.number}` : '');
 
   const close = () => {
@@ -169,7 +170,7 @@ function Live({
     setPending(null);
   };
 
-  const names = new Map(roster.map((p) => [p.id, p.name]));
+  const names = new Map(roster.map((p) => [p.id, shortPlayerName(p.name)]));
 
   /** Applies a swap now, or first warns about the rules it breaks (never blocks). */
   const confirmOrApply = (inId: string, result: SwapResult, apply: (changed: Game) => void) => {
@@ -458,7 +459,7 @@ function Live({
 }
 
 function describeEvent(event: GameEvent, game: Game, byId: Map<string, Player>): string {
-  const name = (id: string) => byId.get(id)?.name ?? 'Unknown';
+  const name = (id: string) => displayPlayerName(byId.get(id));
   const when = segmentLabel(game.format, event.segment).text;
   switch (event.kind) {
     case 'swap-now':
@@ -482,8 +483,9 @@ function describeEvent(event: GameEvent, game: Game, byId: Map<string, Player>):
 function Summary({ game, team, byId }: { game: Game; team: Team; byId: Map<string, Player> }) {
   const [message, setMessage] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
-  const name = (id: string) => byId.get(id)?.name ?? 'Unknown';
-  const stats = gameStats(game).sort((a, b) => name(a.playerId).localeCompare(name(b.playerId)));
+  const name = (id: string) => displayPlayerName(byId.get(id));
+  const sortName = (id: string) => byId.get(id)?.name ?? 'Unknown';
+  const stats = gameStats(game).sort((a, b) => sortName(a.playerId).localeCompare(sortName(b.playerId)));
 
   const exportCsv = async () => {
     const file = `next5-${slug(team.name) || 'team'}-${game.date}${game.opponent ? `-vs-${slug(game.opponent)}` : ''}.csv`;
