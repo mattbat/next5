@@ -122,7 +122,7 @@ function SharedLive({ game, team, byId }: { game: Game; team: Team; byId: Map<st
 type Sheet =
   | { kind: 'menu' }
   | { kind: 'share' }
-  | { kind: 'play-cards' }
+  | { kind: 'play-cards'; segment: number }
   | { kind: 'player'; playerId: string }
   | { kind: 'choose-now'; outId: string; thenOut: boolean }
   | { kind: 'choose-next'; outId: string }
@@ -144,22 +144,72 @@ function Live({
 }) {
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Segment index being peeked (read-only); null means showing the live segment.
+  const [peekSegment, setPeekSegment] = useState<number | null>(null);
   // A swap that breaks a rule, shown as a warning until the coach confirms it.
   const [pending, setPending] = useState<(PendingSwap & { apply: () => void }) | null>(null);
 
+  const activePeek =
+    peekSegment !== null && peekSegment >= 0 && peekSegment < game.plan.length && peekSegment !== game.current
+      ? peekSegment
+      : null;
+  const isPeeking = activePeek !== null;
+  const viewIndex = activePeek ?? game.current;
+
+  const lineupAt = (index: number): Lineup | undefined => {
+    const raw = index < game.current ? (game.played[index] ?? game.plan[index]) : game.plan[index];
+    return raw ? sortLineup(raw, team.positions, byId) : undefined;
+  };
+
   // Shown in a fixed order (Guards, Forwards, Centers; then by name) so the
   // same players don't reshuffle between segments.
-  const current = sortLineup(game.plan[game.current]!, team.positions, byId);
-  const nextPlanned = game.plan[game.current + 1];
-  const next: Lineup | undefined = nextPlanned && sortLineup(nextPlanned, team.positions, byId);
-  const label = segmentLabel(game.format, game.current);
-  const nextLabel = next ? segmentLabel(game.format, game.current + 1) : null;
-  const change = next ? substitutions(current, next) : null;
+  const current = lineupAt(game.current)!;
+  const viewed = lineupAt(viewIndex)!;
+  const nextIndex = viewIndex + 1 < game.plan.length ? viewIndex + 1 : null;
+  const next: Lineup | undefined = nextIndex !== null ? lineupAt(nextIndex) : undefined;
+  const liveLabel = segmentLabel(game.format, game.current);
+  const label = segmentLabel(game.format, viewIndex);
+  const nextLabel = nextIndex !== null ? segmentLabel(game.format, nextIndex) : null;
+  const change = next ? substitutions(viewed, next) : null;
+  const outToSub = new Map(change?.subs.map((s) => [s.out, s]) ?? []);
+  const stayById = new Map(change?.stays.map((s) => [s.playerId, s]) ?? []);
   const goingOut = new Set(change?.subs.map((s) => s.out) ?? []);
   const conflicts = planConflicts(game);
 
+  // Align Up next rows to match the top section slot-for-slot: Row N replaces Row N.
+  const alignedNext = next
+    ? viewed.map((slot) => {
+        const sub = outToSub.get(slot.playerId);
+        if (sub) {
+          return {
+            kind: 'in' as const,
+            playerId: sub.in,
+            positionId: sub.positionId,
+            replacesId: slot.playerId,
+          };
+        }
+        const stay = stayById.get(slot.playerId);
+        return {
+          kind: 'stay' as const,
+          playerId: slot.playerId,
+          from: stay?.from ?? slot.positionId,
+          to: stay?.to ?? slot.positionId,
+        };
+      })
+    : [];
+
+  // Segments grouped by period for the interactive quarter scrubber (Q1 [1 2], Q2 [1 2]…).
+  const periods: { label: string; segments: { index: number; part: number; of: number }[] }[] = [];
+  game.plan.forEach((_, i) => {
+    const seg = segmentLabel(game.format, i);
+    if (seg.part === 1) periods.push({ label: seg.period, segments: [] });
+    periods.at(-1)!.segments.push({ index: i, part: seg.part, of: seg.of });
+  });
+
   // Full position names for VoiceOver labels; the screen shows G / F / C chips.
   const position = (id: string | null) => (id === null ? '' : (team.positions.find((p) => p.id === id)?.name ?? id));
+  const shortPosition = (id: string | null) =>
+    id === null ? '•' : (team.positions.find((p) => p.id === id)?.short ?? id);
   const player = (id: string) => byId.get(id);
   const name = (id: string) => displayPlayerName(player(id));
   const jersey = (id: string) => (player(id)?.number ? ` #${player(id)!.number}` : '');
@@ -229,6 +279,7 @@ function Live({
   const overtime = () => {
     const result = addSegments(game, team, roster);
     if (!result.ok) return setError(result.message);
+    setPeekSegment(null);
     void saveGame(withUndo(game, result.game, 'Overtime'));
     close();
   };
@@ -238,11 +289,15 @@ function Live({
     const from = segmentLabel(game.format, game.current + 1).text;
     const to = segmentLabel(game.format, game.plan.length - 1).text;
     const rest = from === to ? from : `${from} to ${to}`;
-    const question = `End the game now, during ${label.text}? The rest of the plan (${rest}) won’t be counted. You can undo this on the Final screen.`;
+    const question = `End the game now, during ${liveLabel.text}? The rest of the plan (${rest}) won’t be counted. You can undo this on the Final screen.`;
     if (!window.confirm(question)) return;
+    setPeekSegment(null);
     void saveGame(endGameEarly(game));
     close();
   };
+
+  const playCardsLineup = sheet?.kind === 'play-cards' ? lineupAt(sheet.segment) : undefined;
+  const playCardsTitle = sheet?.kind === 'play-cards' ? segmentLabel(game.format, sheet.segment).text : '';
 
   return (
     <main className="screen game-day">
@@ -255,17 +310,55 @@ function Live({
           </button>
         }
       />
-      <div className="progress" aria-label={`Segment ${game.current + 1} of ${game.plan.length}`}>
-        {game.plan.map((_, i) => (
-          <span
-            key={i}
-            className={i < game.current ? 'done' : i === game.current ? 'now' : ''}
-            data-period-start={segmentLabel(game.format, i).part === 1 && i > 0 ? '' : undefined}
-          />
+      <nav className="scrubber" aria-label={`Segments (${game.current + 1} of ${game.plan.length})`}>
+        {periods.map((period) => (
+          <div key={period.label} className="scrubber-q">
+            <span className="scrubber-qlabel" aria-hidden>
+              {period.label}
+            </span>
+            <div className="scrubber-pills">
+              {period.segments.map((seg) => {
+                const segText = segmentLabel(game.format, seg.index).text;
+                const pillState =
+                  isPeeking && seg.index === viewIndex
+                    ? 'peeking'
+                    : seg.index === game.current
+                      ? 'live'
+                      : seg.index < game.current
+                        ? 'done'
+                        : '';
+                const statusSuffix =
+                  seg.index === game.current ? ' (live)' : seg.index < game.current ? ' (played)' : '';
+                return (
+                  <button
+                    key={seg.index}
+                    type="button"
+                    className={`scrubber-pill ${pillState}`}
+                    aria-label={`${segText}${statusSuffix}`}
+                    aria-pressed={seg.index === viewIndex}
+                    onClick={() => setPeekSegment(seg.index === game.current ? null : seg.index)}
+                  >
+                    {seg.of === 1 ? '•' : seg.part}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         ))}
-      </div>
+      </nav>
 
-      {conflicts.length > 0 && (
+      {isPeeking && (
+        <div className="peek-banner" role="status">
+          <span>
+            {viewIndex < game.current ? 'Played' : 'Peeking'} · {label.text}
+          </span>
+          <button type="button" onClick={() => setPeekSegment(null)}>
+            Live
+          </button>
+        </div>
+      )}
+
+      {!isPeeking && conflicts.length > 0 && (
         <button type="button" className="conflict" onClick={() => void saveAndOfferReplan(game)}>
           <span>
             {[...new Set(conflicts.map((c) => name(c.playerId)))].join(', ')} can't play but{' '}
@@ -275,76 +368,134 @@ function Live({
         </button>
       )}
 
-      <section className="court" aria-label="On court now">
+      <section className={`court gd-card ${isPeeking ? 'is-peek' : 'is-active'}`} aria-label="On court now">
         <div className="court-head">
-          <h2>On court</h2>
-          <button type="button" className="play-open-btn" onClick={() => setSheet({ kind: 'play-cards' })}>
+          <h2>
+            <span className={isPeeking ? 'peek-dot' : 'live-dot'} aria-hidden />
+            {isPeeking ? (viewIndex < game.current ? `Played · ${label.text}` : `Lineup · ${label.text}`) : 'On court'}
+          </h2>
+          <button
+            type="button"
+            className={`play-open-btn${isPeeking ? ' peek' : ''}`}
+            aria-label={`Play cards for ${label.text}`}
+            onClick={() => setSheet({ kind: 'play-cards', segment: viewIndex })}
+          >
             Play cards
           </button>
         </div>
         <ul>
-          {current.map((slot) => (
-            <li key={slot.playerId} className={goingOut.has(slot.playerId) ? 'leaving' : ''}>
-              <button
-                type="button"
-                className="row-btn"
-                aria-label={`${name(slot.playerId)}, ${position(slot.positionId)}: change`}
-                onClick={() => setSheet({ kind: 'player', playerId: slot.playerId })}
-              >
+          {viewed.map((slot) => {
+            const content = (
+              <>
                 <Jersey number={player(slot.playerId)?.number ?? ''} />
                 <span className="court-name">{name(slot.playerId)}</span>
                 <PositionChip id={slot.positionId} positions={team.positions} />
-                {goingOut.has(slot.playerId) && <span className="badge out">OUT next</span>}
-              </button>
-            </li>
-          ))}
+                {goingOut.has(slot.playerId) && <span className="badge out">OUT</span>}
+              </>
+            );
+            return (
+              <li key={slot.playerId} className={goingOut.has(slot.playerId) ? 'leaving' : ''}>
+                {isPeeking ? (
+                  <div className="row-btn static">{content}</div>
+                ) : (
+                  <button
+                    type="button"
+                    className="row-btn"
+                    aria-label={`${name(slot.playerId)}, ${position(slot.positionId)}: change`}
+                    onClick={() => setSheet({ kind: 'player', playerId: slot.playerId })}
+                  >
+                    {content}
+                  </button>
+                )}
+              </li>
+            );
+          })}
         </ul>
       </section>
 
-      <section className="changes" aria-label="Next change">
-        <h2>{nextLabel ? `Next: ${nextLabel.text}` : 'Last segment'}</h2>
-        {change && change.subs.length === 0 && <p className="no-change">No changes — same five stay on.</p>}
+      <section className="changes gd-card is-next" aria-label="Next change">
+        <div className="court-head">
+          <h2>{nextLabel ? `Up next · ${nextLabel.text}` : 'Last segment'}</h2>
+          {nextIndex !== null && nextLabel && (
+            <button
+              type="button"
+              className="play-open-btn next"
+              aria-label={`Play cards for ${nextLabel.text}`}
+              onClick={() => setSheet({ kind: 'play-cards', segment: nextIndex })}
+            >
+              Play cards
+            </button>
+          )}
+        </div>
         {!next && <p className="no-change">This is the final lineup. Tap End game when the game is over.</p>}
-        <ul>
-          {change?.subs.map((sub) => (
-            <li key={sub.in} className="sub">
-              <button
-                type="button"
-                className="sub-in"
-                aria-label={`In: ${name(sub.in)}${jersey(sub.in)}, ${position(sub.positionId)}. Tap to send in someone else`}
-                onClick={() => setSheet({ kind: 'choose-next', outId: sub.in })}
-              >
-                <span className="arrow in" aria-hidden>
-                  ▲
-                </span>
-                {player(sub.in)?.number && <span className="sub-num">{player(sub.in)!.number}</span>}
-                <span className="sub-name">{name(sub.in)}</span>
-                <span className="sub-pos">
-                  <PositionChip id={sub.positionId} positions={team.positions} tone="in" />
-                </span>
-              </button>
-              <span className="sub-out">
-                <span className="arrow out" aria-hidden>
-                  ▼
-                </span>
-                <span className="sr-only">Out:</span>
-                {player(sub.out)?.number && <span className="sub-num">{player(sub.out)!.number}</span>}
-                <span className="sub-name">{name(sub.out)}</span>
-              </span>
-            </li>
-          ))}
-        </ul>
-        {change?.stays.some((s) => s.from !== s.to) && (
-          <p className="switches">
-            {change.stays
-              .filter((s) => s.from !== s.to)
-              .map((s, i) => (
-                <span key={s.playerId}>
-                  {i > 0 && ' · '}
-                  {name(s.playerId)} moves to <PositionChip id={s.to} positions={team.positions} />
-                </span>
-              ))}
-          </p>
+        {next && (
+          <ul>
+            {alignedNext.map((row) => {
+              if (row.kind === 'in') {
+                const replacesName = name(row.replacesId);
+                const content = (
+                  <>
+                    <Jersey number={player(row.playerId)?.number ?? ''} />
+                    <span className="court-name">{name(row.playerId)}</span>
+                    <span className="badge replaces-out">
+                      <span className="for-word">for</span> <span className="rep-name">{replacesName}</span>
+                    </span>
+                    <PositionChip id={row.positionId} positions={team.positions} tone="in" />
+                  </>
+                );
+                return (
+                  <li key={row.playerId} className="next-row incoming">
+                    {isPeeking ? (
+                      <div className="row-btn static">{content}</div>
+                    ) : (
+                      <button
+                        type="button"
+                        className="row-btn"
+                        aria-label={`In: ${name(row.playerId)}${jersey(row.playerId)}, ${position(row.positionId)}, for ${replacesName}. Tap to send in someone else`}
+                        onClick={() => setSheet({ kind: 'choose-next', outId: row.playerId })}
+                      >
+                        {content}
+                      </button>
+                    )}
+                  </li>
+                );
+              }
+              const switched = row.from !== row.to;
+              const content = (
+                <>
+                  <Jersey number={player(row.playerId)?.number ?? ''} />
+                  <span className="court-name">{name(row.playerId)}</span>
+                  <span className="badge stay">STAY</span>
+                  {switched ? (
+                    <span
+                      className="chip pos switch-pos"
+                      aria-label={`moves from ${position(row.from)} to ${position(row.to)}`}
+                    >
+                      {shortPosition(row.from)}→{shortPosition(row.to)}
+                    </span>
+                  ) : (
+                    <PositionChip id={row.to} positions={team.positions} />
+                  )}
+                </>
+              );
+              return (
+                <li key={row.playerId} className="next-row staying">
+                  {isPeeking ? (
+                    <div className="row-btn static">{content}</div>
+                  ) : (
+                    <button
+                      type="button"
+                      className="row-btn"
+                      aria-label={`Staying: ${name(row.playerId)}${jersey(row.playerId)}, ${position(row.to)}. Tap to send in someone else`}
+                      onClick={() => setSheet({ kind: 'choose-next', outId: row.playerId })}
+                    >
+                      {content}
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
         )}
       </section>
 
@@ -352,20 +503,36 @@ function Live({
         <button
           type="button"
           className="btn secondary undo"
-          disabled={undoLabel(game) === null}
-          title={undoLabel(game) ? `Undo: ${undoLabel(game)}` : undefined}
-          onClick={() => void saveGame(undoLast(game))}
+          disabled={isPeeking || undoLabel(game) === null}
+          title={!isPeeking && undoLabel(game) ? `Undo: ${undoLabel(game)}` : undefined}
+          onClick={() => {
+            setPeekSegment(null);
+            void saveGame(undoLast(game));
+          }}
         >
           ↶ Undo
         </button>
-        {!next && (
+        {!isPeeking && !next && (
           <button type="button" className="btn secondary undo" onClick={overtime}>
             + OT
           </button>
         )}
-        <button type="button" className="btn big next" onClick={() => void saveGame(nextSegment(game))}>
-          {next ? 'Next' : 'End game'}
-        </button>
+        {isPeeking ? (
+          <button type="button" className="btn big next return-live" onClick={() => setPeekSegment(null)}>
+            Return to live ({liveLabel.text})
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="btn big next"
+            onClick={() => {
+              setPeekSegment(null);
+              void saveGame(nextSegment(game));
+            }}
+          >
+            {next ? 'Next' : 'End game'}
+          </button>
+        )}
       </footer>
 
       {sheet?.kind === 'menu' && (
@@ -384,14 +551,14 @@ function Live({
       {sheet?.kind === 'share' && (
         <ShareGameSheet game={game} team={team} roster={roster} onSent={close} onClose={close} />
       )}
-      {sheet?.kind === 'play-cards' && (
+      {sheet?.kind === 'play-cards' && playCardsLineup && (
         <PlayCardsModal
-          lineup={current}
+          lineup={playCardsLineup}
           byId={byId}
           positions={team.positions}
-          segmentTitle={label.text}
-          saved={game.playCards?.[lineupKey(current)]}
-          onSave={(updater) => void updateGamePlayCards(game.id, lineupKey(current), updater)}
+          segmentTitle={playCardsTitle}
+          saved={game.playCards?.[lineupKey(playCardsLineup)]}
+          onSave={(updater) => void updateGamePlayCards(game.id, lineupKey(playCardsLineup), updater)}
           onClose={close}
         />
       )}
@@ -426,11 +593,11 @@ function Live({
       {sheet?.kind === 'choose-next' && (
         <ChoosePlayerSheet
           title={`Send in someone instead of ${name(sheet.outId)}?`}
-          hint={`Changes the ${nextLabel?.text ?? 'next'} lineup only.`}
+          hint={`Changes the ${segmentLabel(game.format, game.current + 1).text} lineup only.`}
           candidates={benchFor(game, game.current + 1)}
           byId={byId}
           positions={team.positions}
-          spotPosition={next?.find((s) => s.playerId === sheet.outId)?.positionId ?? null}
+          spotPosition={lineupAt(game.current + 1)?.find((s) => s.playerId === sheet.outId)?.positionId ?? null}
           error={error}
           pending={pending}
           onPick={(inId) => pickNext(sheet.outId, inId)}

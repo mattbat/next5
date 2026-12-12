@@ -222,7 +222,7 @@ describe('game day changes', () => {
     // The demo plan varies from run to run (player ids are random), so use
     // whichever player is coming in first and whoever is listed first to replace them.
     const incoming = (await screen.findAllByRole('button', { name: /^In: / }))[0]!;
-    const replacedName = incoming.querySelector('.sub-name')!.textContent!;
+    const replacedName = incoming.querySelector('.court-name')!.textContent!;
     await user.click(incoming);
     const chooser = screen.getByRole('dialog', { name: `Send in someone instead of ${replacedName}?` });
     const roster = await db.players.toArray();
@@ -292,16 +292,22 @@ describe('game day changes', () => {
     expect(screen.queryByRole('button', { name: 'End game now' })).not.toBeInTheDocument();
   });
 
-  it('shows jersey numbers in the IN/OUT pairs (B5)', async () => {
+  it('shows jersey numbers and aligned replacement pills in Up next (B5)', async () => {
     const game = await startLiveGame();
     render(<App />);
     const roster = await db.players.toArray();
-    const pairs = await screen.findAllByRole('listitem');
-    const pair = pairs.find((li) => li.classList.contains('sub'))!;
-    const [inNum, outNum] = [...pair.querySelectorAll('.sub-num')].map((n) => n.textContent);
-    const [inName, outName] = [...pair.querySelectorAll('.sub-name')].map((n) => n.textContent);
+    const onCourtItems = within(await screen.findByRole('region', { name: 'On court now' })).getAllByRole('listitem');
+    const upNextItems = within(screen.getByRole('region', { name: 'Next change' })).getAllByRole('listitem');
+    expect(upNextItems).toHaveLength(5);
+    const incomingIndex = upNextItems.findIndex((li) => li.classList.contains('incoming'));
+    expect(incomingIndex).toBeGreaterThanOrEqual(0);
+    const incomingRow = upNextItems[incomingIndex]!;
+    const replacedRow = onCourtItems[incomingIndex]!;
+    const inNum = incomingRow.querySelector('.jersey')!.textContent;
+    const inName = incomingRow.querySelector('.court-name')!.textContent;
+    const outName = replacedRow.querySelector('.court-name')!.textContent;
     expect(inNum).toBe(roster.find((p) => p.name === inName)!.number);
-    expect(outNum).toBe(roster.find((p) => p.name === outName)!.number);
+    expect(incomingRow.querySelector('.replaces-out .rep-name')!.textContent).toBe(outName);
     expect(game.status).toBe('live');
   });
 
@@ -349,7 +355,7 @@ describe('game day changes', () => {
     const game = await startLiveGame({ advance: 7 });
     render(<App />);
     await user.click(await screen.findByRole('button', { name: '+ OT' }));
-    expect(await screen.findByRole('heading', { name: 'Next: OT1' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Up next · OT1' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Next' }));
     expect(await screen.findByRole('heading', { name: 'OT1' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'End game' }));
@@ -411,11 +417,11 @@ describe('game day changes', () => {
     expect((await savedGame(game.id)).events.at(-1)?.kind).toBe('swap-now');
   });
 
-  it('opens play cards from the live game day screen and persists edits per unique lineup', async () => {
+  it('opens play cards for both On court and Up next and persists edits per unique lineup', async () => {
     const user = userEvent.setup();
     const game = await startLiveGame();
     render(<App />);
-    await user.click(await screen.findByRole('button', { name: 'Play cards' }));
+    await user.click(await screen.findByRole('button', { name: 'Play cards for Q1 · 1 of 2' }));
     expect(screen.getByRole('dialog', { name: 'Play cards: Offense' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Next ›' }));
@@ -430,5 +436,82 @@ describe('game day changes', () => {
     expect(screen.getByRole('dialog', { name: 'Play cards: Inbounding Stack' })).toBeInTheDocument();
     await user.click(screen.getAllByRole('button', { name: 'Done' }).at(-1)!);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    // Open Play cards for the upcoming rotation directly from Up next.
+    await user.click(screen.getByRole('button', { name: 'Play cards for Q1 · 2 of 2' }));
+    expect(screen.getByRole('dialog', { name: 'Play cards: Offense' })).toBeInTheDocument();
+    expect(within(screen.getByRole('dialog')).getByText('Q1 · 2 of 2')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('shows staying players aligned in Up next and lets you swap a staying player for the next segment only', async () => {
+    const user = userEvent.setup();
+    // With 9 attending players, at least 1 player must stay on court between segments.
+    const game = await startLiveGame({ absent: 'Kai' });
+    render(<App />);
+    const onCourtRegion = await screen.findByRole('region', { name: 'On court now' });
+    const upNextRegion = screen.getByRole('region', { name: 'Next change' });
+    const onCourtBefore = courtNames();
+
+    const onCourtRows = within(onCourtRegion).getAllByRole('listitem');
+    const upNextRows = within(upNextRegion).getAllByRole('listitem');
+    const stayingIndex = upNextRows.findIndex((li) => li.classList.contains('staying'));
+    expect(stayingIndex).toBeGreaterThanOrEqual(0);
+    // Staying player stays at the exact same row index across On court and Up next.
+    const stayingName = upNextRows[stayingIndex]!.querySelector('.court-name')!.textContent!;
+    expect(onCourtRows[stayingIndex]!.querySelector('.court-name')!.textContent).toBe(stayingName);
+
+    const stayingBtn = within(upNextRows[stayingIndex]!).getByRole('button', { name: new RegExp(`^Staying: ${stayingName}`) });
+    await user.click(stayingBtn);
+    const chooser = screen.getByRole('dialog', { name: `Send in someone instead of ${stayingName}?` });
+    expect(within(chooser).getByText(/Changes the Q1 · 2 of 2 lineup only/)).toBeInTheDocument();
+    const pick = within(chooser).getAllByRole('button').find((b) => b.classList.contains('list-item'))!;
+    const pickedName = pick.querySelector('.list-title')!.textContent!;
+    await user.click(pick);
+    await confirmIfWarned(user);
+
+    const roster = await db.players.toArray();
+    const pickedId = roster.find((p) => p.name === pickedName)!.id;
+    const stayingId = roster.find((p) => p.name === stayingName)!.id;
+    await waitFor(async () => {
+      const saved = await savedGame(game.id);
+      // Next lineup changed, current on-court lineup stayed untouched.
+      expect(saved.plan[1]!.map((s) => s.playerId)).toContain(pickedId);
+      expect(saved.plan[1]!.map((s) => s.playerId)).not.toContain(stayingId);
+      expect(saved.plan[0]!.map((s) => s.playerId)).toContain(stayingId);
+    });
+    expect(courtNames()).toEqual(onCourtBefore);
+  });
+
+  it('peeks past and upcoming segments read-only via the quarter scrubber and returns to live', async () => {
+    const user = userEvent.setup();
+    await startLiveGame({ advance: 1 });
+    render(<App />);
+    expect(await screen.findByRole('heading', { name: 'Q1 · 2 of 2' })).toBeInTheDocument();
+
+    // Peek a past (played) segment.
+    await user.click(screen.getByRole('button', { name: 'Q1 · 1 of 2 (played)' }));
+    expect(screen.getByRole('heading', { name: 'Q1 · 1 of 2' })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Played · Q1 · 1 of 2');
+    expect(screen.queryByRole('button', { name: /: change$/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^In: / })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '↶ Undo' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Return to live (Q1 · 2 of 2)' })).toBeInTheDocument();
+
+    // Peek a future segment and verify Play cards works for peeked rotations.
+    await user.click(screen.getByRole('button', { name: 'Q3 · 1 of 2' }));
+    expect(screen.getByRole('heading', { name: 'Q3 · 1 of 2' })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Peeking · Q3 · 1 of 2');
+    expect(screen.getByRole('heading', { name: 'Up next · Q3 · 2 of 2' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Play cards for Q3 · 2 of 2' }));
+    expect(within(screen.getByRole('dialog')).getByText('Q3 · 2 of 2')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+
+    // Return to live restores active controls.
+    await user.click(screen.getByRole('button', { name: 'Return to live (Q1 · 2 of 2)' }));
+    expect(screen.getByRole('heading', { name: 'Q1 · 2 of 2' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Next' })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /: change$/ })).toHaveLength(5);
   });
 });
