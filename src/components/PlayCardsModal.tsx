@@ -14,12 +14,11 @@ import {
   DEFAULT_DEFENSE_FORMATION,
   animatedStackPositions,
   computeStackPlan,
+  convertStackPositions,
   defaultDefensePositions,
   defaultOffenseFormation,
   defaultOffensePositions,
   defaultStackPositions,
-  isSidelineStack,
-  mirrorPositions,
   resolvePlayCards,
 } from '../domain/playCards';
 import { BALL_PRESETS, DEFAULT_BALL_POINT, computeZoneDefense } from '../domain/zoneDefense';
@@ -202,10 +201,7 @@ export function PlayCardsModal({
   const setStackSide = (side: StackSide) => {
     if (readOnly || side === resolved.stack.side) return;
     setAnimStage(0);
-    const sameOrientation = isSidelineStack(side) === isSidelineStack(resolved.stack.side);
-    const nextPositions = sameOrientation
-      ? mirrorPositions(resolved.stack.positions)
-      : defaultStackPositions(active.lineup, side);
+    const nextPositions = convertStackPositions(active.lineup, resolved.stack.positions, resolved.stack.side, side);
     onSave((cur) => ({ ...cur, stack: { side, positions: nextPositions } }));
   };
 

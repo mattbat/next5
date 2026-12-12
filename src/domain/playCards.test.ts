@@ -14,6 +14,7 @@ import {
   animatedStackPositions,
   clampPoint,
   computeStackPlan,
+  convertStackPositions,
   defaultDefensePositions,
   defaultOffenseFormation,
   defaultOffensePositions,
@@ -225,6 +226,38 @@ describe('inbounding stack defaults, mirroring, annotations and animation', () =
     const plan = computeStackPlan(lineup2G2F1C, reordered, 'right');
     expect(plan.inbounderId).toBe('g1');
     expect(plan.moves.map((m) => m.playerId)).toEqual(['g2', 'f1', 'f2', 'c1']);
+  });
+
+  it('preserves custom stack order when switching across all 4 inbound locations (baseline ↔ sideline)', () => {
+    // Start on Right lane with a custom order: f2 inbounder, then f1, c1, g2, g1
+    const customRight = {
+      f2: { x: 63, y: 7.5 },
+      f1: { x: 63, y: STACK_LINE_Y[0] },
+      c1: { x: 63, y: STACK_LINE_Y[1] },
+      g2: { x: 63, y: STACK_LINE_Y[2] },
+      g1: { x: 63, y: STACK_LINE_Y[3] },
+    };
+    const expectedOrder = ['f1', 'c1', 'g2', 'g1'];
+
+    const leftSide = convertStackPositions(lineup2G2F1C, customRight, 'right', 'left-sideline');
+    const p1 = computeStackPlan(lineup2G2F1C, leftSide, 'left-sideline');
+    expect(p1.inbounderId).toBe('f2');
+    expect(p1.moves.map((m) => m.playerId)).toEqual(expectedOrder);
+
+    const rightSide = convertStackPositions(lineup2G2F1C, leftSide, 'left-sideline', 'right-sideline');
+    const p2 = computeStackPlan(lineup2G2F1C, rightSide, 'right-sideline');
+    expect(p2.inbounderId).toBe('f2');
+    expect(p2.moves.map((m) => m.playerId)).toEqual(expectedOrder);
+
+    const leftLane = convertStackPositions(lineup2G2F1C, rightSide, 'right-sideline', 'left');
+    const p3 = computeStackPlan(lineup2G2F1C, leftLane, 'left');
+    expect(p3.inbounderId).toBe('f2');
+    expect(p3.moves.map((m) => m.playerId)).toEqual(expectedOrder);
+
+    const backRight = convertStackPositions(lineup2G2F1C, leftLane, 'left', 'right');
+    const p4 = computeStackPlan(lineup2G2F1C, backRight, 'right');
+    expect(p4.inbounderId).toBe('f2');
+    expect(p4.moves.map((m) => m.playerId)).toEqual(expectedOrder);
   });
 
   it('animates players step-by-step (1→4) and all at once', () => {

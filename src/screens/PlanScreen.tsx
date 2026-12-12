@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { PlayCardsModal } from '../components/PlayCardsModal';
 import { Empty, Info, Jersey, PositionChip, PositionChips, Section, Segmented, TopBar } from '../components/ui';
 import { changedSinceSent, getGame, saveGame, sharedAway, updateGame, updateGamePlayCards } from '../data/repo';
-import { shareText } from '../data/share';
+import { shareFile, shareText } from '../data/share';
 import type { Game, Player, Team } from '../data/types';
 import { benchFor } from '../domain/changes';
 import { lineupKey } from '../domain/playCards';
@@ -83,6 +83,7 @@ function Plan({ game, team, roster, byId }: { game: Game; team: Team; roster: Pl
   const [pending, setPending] = useState<(PendingSwap & { apply: () => void }) | null>(null);
   const [sentMessage, setSentMessage] = useState<string | null>(null);
   const [textMessage, setTextMessage] = useState<string | null>(null);
+  const [makingPdf, setMakingPdf] = useState(false);
 
   const names = new Map(roster.map((p) => [p.id, shortPlayerName(p.name)]));
   const name = (id: string) => displayPlayerName(byId.get(id));
@@ -219,6 +220,29 @@ function Plan({ game, team, roster, byId }: { game: Game; team: Team; roster: Pl
 
   const onTakeBack = async () => {
     if (await confirmTakeBack(game.id)) setSentMessage(null);
+  };
+
+  // The PDF library is loaded only now, so it stays out of the app's first load.
+  const shareOverviewPdf = async () => {
+    setMakingPdf(true);
+    setTextMessage('Making the PDF…');
+    try {
+      const current = await latest();
+      const { buildGameOverviewPdf, gameOverviewPdfName } = await import('../data/gameOverviewPdf');
+      const pdf = await buildGameOverviewPdf(current, team, roster);
+      const outcome = await shareFile(gameOverviewPdfName(current, team), pdf, 'application/pdf');
+      setTextMessage(
+        outcome === 'cancelled'
+          ? 'Sharing cancelled.'
+          : outcome === 'shared'
+            ? 'Overview PDF shared.'
+            : 'Overview PDF downloaded.',
+      );
+    } catch {
+      setTextMessage('Couldn’t make the PDF. Try sharing the plan as text instead.');
+    } finally {
+      setMakingPdf(false);
+    }
   };
 
   const go = (index: number) => {
@@ -520,14 +544,27 @@ function Plan({ game, team, roster, byId }: { game: Game; team: Team; roster: Pl
               {notice.text}
             </p>
           )}
-          <button
-            type="button"
-            className="btn secondary wide"
-            onClick={() => void shareText(`next5 plan: ${title}`, planText(game, team, roster)).then(setTextMessage)}
-          >
-            Share plan as text
-          </button>
-          <p className="hint">For Messages, Notes or printing (the share sheet has Print). Skill levels are never included.</p>
+          <div className="share-buttons">
+            <button
+              type="button"
+              className="btn secondary wide"
+              onClick={() => void shareText(`next5 plan: ${title}`, planText(game, team, roster)).then(setTextMessage)}
+            >
+              Share plan as text
+            </button>
+            <button
+              type="button"
+              className="btn secondary wide"
+              disabled={makingPdf}
+              onClick={() => void shareOverviewPdf()}
+            >
+              {makingPdf ? 'Making PDF…' : 'Game overview (PDF)'}
+            </button>
+          </div>
+          <p className="hint">
+            Text for Messages or Notes; PDF for a printable 8.5 × 11 sheet with lineups and play cards. Skill levels are
+            never included.
+          </p>
           {textMessage && (
             <p className="notice" role="status">
               {textMessage}
