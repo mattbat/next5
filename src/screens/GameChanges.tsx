@@ -149,27 +149,71 @@ export type PlayerAction =
 export function PlayerActionsSheet({
   game,
   player,
+  positions = [],
   onAction,
   onClose,
 }: {
   game: Game;
   player: Player;
+  positions?: Position[];
   onAction: (action: PlayerAction) => void;
   onClose: () => void;
 }) {
-  const onCourt = game.plan[game.current]?.some((s) => s.playerId === player.id) ?? false;
+  const slot = game.plan[game.current]?.find((s) => s.playerId === player.id);
+  const onCourt = slot !== undefined;
+  const posShort = slot?.positionId ? positions.find((p) => p.id === slot.positionId)?.short : undefined;
   const attending = game.attending.includes(player.id);
   const status = game.statuses[player.id];
   const label = statusLabel(status, game);
   const hasNext = game.current + 1 < game.plan.length;
 
+  const statusTone =
+    !attending
+      ? 'bench'
+      : status?.kind === 'out' && label
+        ? 'out'
+        : onCourt
+          ? 'court'
+          : status?.kind === 'resting' && label
+            ? 'resting'
+            : 'bench';
+
+  const statusText = !attending
+    ? 'Not attending'
+    : status?.kind === 'out' && label
+      ? label
+      : onCourt
+        ? posShort
+          ? `On court · ${posShort}`
+          : 'On court'
+        : label ?? 'On bench';
+
+  const showSecondaryLabel = attending && onCourt && label && status?.kind !== 'out';
+
+  const header = (
+    <div className="player-sheet-id">
+      <Jersey number={player.number} />
+      <div className="player-sheet-meta">
+        <h2>{shortPlayerName(player.name)}</h2>
+        <div className="player-status-row">
+          <span className={`player-status-pill ${statusTone}`}>
+            <span className="player-status-dot" aria-hidden="true" />
+            {statusText}
+          </span>
+          {showSecondaryLabel && (
+            <span className="player-status-pill resting">
+              <span className="player-status-dot" aria-hidden="true" />
+              {label}
+            </span>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+
   return (
-    <Sheet title={shortPlayerName(player.name)} onClose={onClose}>
-      <p className="hint">
-        {!attending ? 'Not marked as attending this game.' : onCourt ? 'On the court now.' : 'On the bench.'}
-        {label && ` ${label}.`}
-      </p>
-      <div className="actions">
+    <Sheet title={shortPlayerName(player.name)} header={header} className="player-actions-sheet" onClose={onClose}>
+      <div className="actions player-actions">
         {!attending && (
           <button type="button" className="btn wide" onClick={() => onAction({ kind: 'arrived' })}>
             Arrived: add to this game
@@ -177,27 +221,70 @@ export function PlayerActionsSheet({
         )}
         {onCourt && (
           <button type="button" className="btn wide" onClick={() => onAction({ kind: 'sub-now' })}>
+            <svg
+              className="action-ico"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.4"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M7 16V4m0 0L3 8m4-4l4 4M17 8v12m0 0l4-4m-4 4l-4-4" />
+            </svg>
             Sub out now
           </button>
         )}
-        {attending && status?.kind !== 'out' && (
-          <button type="button" className="btn secondary wide" onClick={() => onAction({ kind: 'injured' })}>
-            {onCourt ? 'Injured or leaving: sub out for the game' : 'Injured or left: out for the game'}
+        {attending && label && (
+          <button type="button" className="btn-avail" onClick={() => onAction({ kind: 'available' })}>
+            <svg
+              className="action-ico"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.4"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M20 6L9 17l-5-5" />
+            </svg>
+            Available again
           </button>
         )}
         {attending && status?.kind !== 'out' && hasNext && (
-          <div className="action-row">
-            <span>Rest for</span>
-            {[1, 2, 3].map((n) => (
-              <button key={n} type="button" className="btn secondary small" onClick={() => onAction({ kind: 'rest', segments: n })}>
-                {n} segment{n === 1 ? '' : 's'}
-              </button>
-            ))}
+          <div className="rest-card">
+            <div className="rest-card-copy">
+              <span className="rest-card-title">Rest</span>
+              <span className="rest-card-sub">Segments · starts next</span>
+            </div>
+            <div className="rest-pills" role="group" aria-label="Rest for">
+              {[1, 2, 3].map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  className="rest-pill"
+                  aria-label={`${n} segment${n === 1 ? '' : 's'}`}
+                  onClick={() => onAction({ kind: 'rest', segments: n })}
+                >
+                  {n}
+                </button>
+              ))}
+            </div>
           </div>
         )}
-        {attending && label && (
-          <button type="button" className="btn secondary wide" onClick={() => onAction({ kind: 'available' })}>
-            Available again
+        {attending && status?.kind !== 'out' && (
+          <button type="button" className="danger-action" onClick={() => onAction({ kind: 'injured' })}>
+            <span className="danger-action-copy">
+              <span className="danger-action-title">{onCourt ? 'Injured or leaving' : 'Injured or left'}</span>
+              <span className="danger-action-sub">
+                {onCourt ? 'Sub out for the rest of the game' : 'Mark out for the rest of the game'}
+              </span>
+            </span>
+            <span className="danger-action-chev" aria-hidden="true">
+              ›
+            </span>
           </button>
         )}
       </div>

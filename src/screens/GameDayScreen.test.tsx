@@ -514,4 +514,26 @@ describe('game day changes', () => {
     expect(screen.getByRole('button', { name: 'Next' })).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: /: change$/ })).toHaveLength(5);
   });
+
+  it('shows jersey, status pill, and compact 1/2/3 rest buttons in the player actions sheet', async () => {
+    const user = userEvent.setup();
+    await startLiveGame();
+    render(<App />);
+    const guard = (await screen.findAllByRole('button', { name: /Guard: change$/ }))[0]!;
+    const playerName = guard.querySelector('.court-name')!.textContent!;
+    await user.click(guard);
+
+    const dialog = screen.getByRole('dialog', { name: playerName });
+    expect(dialog.querySelector('.jersey')).toBeInTheDocument();
+    expect(within(dialog).getByText('On court · G')).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Sub out now' })).toBeInTheDocument();
+
+    const restGroup = within(dialog).getByRole('group', { name: 'Rest for' });
+    const restButtons = within(restGroup).getAllByRole('button');
+    expect(restButtons.map((b) => b.textContent)).toEqual(['1', '2', '3']);
+    expect(within(restGroup).getByRole('button', { name: '1 segment' })).toBeInTheDocument();
+    expect(within(restGroup).getByRole('button', { name: '2 segments' })).toBeInTheDocument();
+    expect(within(restGroup).getByRole('button', { name: '3 segments' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: /Injured or leaving/ })).toBeInTheDocument();
+  });
 });
