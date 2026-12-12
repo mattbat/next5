@@ -99,6 +99,36 @@ describe('stepping through segments', () => {
     Object.assign(navigator, { share: undefined });
   });
 
+  it('exports the 8.5x11 game overview PDF from the grid and from Share game without transferring control', async () => {
+    const user = userEvent.setup();
+    const sharedFiles: File[] = [];
+    Object.assign(navigator, {
+      canShare: () => true,
+      share: vi.fn(async ({ files }: { files?: File[] }) => {
+        if (files) sharedFiles.push(...files);
+      }),
+    });
+    const game = await openPlan();
+
+    // From Grid view
+    await user.click(screen.getByRole('radio', { name: 'Grid' }));
+    await user.click(screen.getByRole('button', { name: 'Game overview (PDF)' }));
+    await waitFor(() => expect(sharedFiles).toHaveLength(1));
+    expect(sharedFiles[0]!.type).toBe('application/pdf');
+    expect(sharedFiles[0]!.name).toBe(`Demo Hoopers ${game.date}.pdf`);
+    expect(await screen.findByText('Overview PDF shared.')).toBeInTheDocument();
+
+    // From Share game sheet — must NOT mark the game as shared away
+    await user.click(screen.getByRole('button', { name: 'Share game' }));
+    const dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Game overview (PDF)' }));
+    await waitFor(() => expect(sharedFiles).toHaveLength(2));
+    expect(await screen.findAllByText('Overview PDF shared.')).toHaveLength(2);
+    expect((await savedGame(game.id)).handoff).toBeUndefined();
+
+    Object.assign(navigator, { canShare: undefined, share: undefined });
+  });
+
   it('is read-only once the game has started', async () => {
     await openPlan({ live: true });
     for (const button of court().getAllByRole('button')) expect(button).toBeDisabled();

@@ -25,6 +25,7 @@ export function ShareGameSheet({
   onClose: () => void;
 }) {
   const [error, setError] = useState<string | null>(null);
+  const [makingPdf, setMakingPdf] = useState(false);
 
   /** Builds the handoff from the latest saved copy, so a just-made change goes too. */
   const build = async () => makeHandoff((await getGame(game.id)) ?? game, team, roster);
@@ -48,6 +49,23 @@ export function ShareGameSheet({
     onSent(outcome === 'shared' ? 'Game shared.' : 'Game file downloaded. Send it to the other phone.');
   };
 
+  const sendPdf = async () => {
+    setError(null);
+    setMakingPdf(true);
+    try {
+      const latest = (await getGame(game.id)) ?? game;
+      const { buildGameOverviewPdf, gameOverviewPdfName } = await import('../data/gameOverviewPdf');
+      const pdf = await buildGameOverviewPdf(latest, team, roster);
+      const outcome = await shareFile(gameOverviewPdfName(latest, team), pdf, 'application/pdf');
+      if (outcome === 'cancelled') return;
+      onSent(outcome === 'shared' ? 'Overview PDF shared.' : 'Overview PDF downloaded.');
+    } catch {
+      setError('Couldn’t make the PDF. Try sharing the plan as text from the Grid view instead.');
+    } finally {
+      setMakingPdf(false);
+    }
+  };
+
   return (
     <Sheet title="Share game" onClose={onClose}>
       <div className="actions">
@@ -59,6 +77,16 @@ export function ShareGameSheet({
           AirDrop a file
         </button>
         <p className="hint">When you’re standing together. Works with no signal. Also saves to Files.</p>
+        {game.plan.length > 0 && (
+          <>
+            <button type="button" className="btn secondary wide" disabled={makingPdf} onClick={() => void sendPdf()}>
+              {makingPdf ? 'Making PDF…' : 'Game overview (PDF)'}
+            </button>
+            <p className="hint">
+              Printable 8.5 × 11 sheet with every segment’s lineup and play cards. Keeps control on this phone.
+            </p>
+          </>
+        )}
       </div>
       <p className="hint">
         {whatHappens(game)} <HelpLink topic="share">More about sharing</HelpLink>

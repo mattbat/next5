@@ -250,6 +250,32 @@ export function stackLaneX(side: StackSide): number {
   return side === 'right' ? COURT.laneRightX : COURT.laneLeftX;
 }
 
+function placeOrderedStack(
+  inbounderId: PlayerId,
+  stackIds: readonly PlayerId[],
+  side: StackSide,
+): Record<PlayerId, CourtPoint> {
+  const result: Record<PlayerId, CourtPoint> = {};
+  if (isSidelineStack(side)) {
+    const isLeft = side === 'left-sideline';
+    const mx = (x: number) => (isLeft ? x : roundCoord(100 - x));
+    result[inbounderId] = { x: mx(SIDELINE_INBOUNDER_X), y: SIDELINE_STACK_Y };
+    stackIds.forEach((id, i) => {
+      const baseX = SIDELINE_STACK_X[i] ?? Math.min(COURT_BOUNDS.maxX, SIDELINE_INBOUNDER_X + (i + 1) * 16);
+      result[id] = { x: mx(baseX), y: SIDELINE_STACK_Y };
+    });
+    return result;
+  }
+
+  const laneX = stackLaneX(side);
+  result[inbounderId] = { x: laneX, y: COURT.inbounderY };
+  stackIds.forEach((id, i) => {
+    const y = STACK_LINE_Y[i] ?? Math.min(COURT_BOUNDS.maxY, THIRD_HASH_Y + i * 11);
+    result[id] = { x: laneX, y };
+  });
+  return result;
+}
+
 /**
  * Defaults to a Center inbounding from the baseline (for lane stacks) or the
  * chosen sideline midway between the top of the 3-point arc and half-court
@@ -263,28 +289,9 @@ export function defaultStackPositions(
     lineup.find((s) => s.positionId === 'C') ??
     lineup.find((s) => s.positionId === 'F') ??
     lineup[lineup.length - 1];
-  const result: Record<PlayerId, CourtPoint> = {};
-  if (!inbounder) return result;
-  const line = lineup.filter((s) => s.playerId !== inbounder.playerId);
-
-  if (isSidelineStack(side)) {
-    const isLeft = side === 'left-sideline';
-    const mx = (x: number) => (isLeft ? x : roundCoord(100 - x));
-    result[inbounder.playerId] = { x: mx(SIDELINE_INBOUNDER_X), y: SIDELINE_STACK_Y };
-    line.forEach((slot, i) => {
-      const baseX = SIDELINE_STACK_X[i] ?? Math.min(COURT_BOUNDS.maxX, SIDELINE_INBOUNDER_X + (i + 1) * 16);
-      result[slot.playerId] = { x: mx(baseX), y: SIDELINE_STACK_Y };
-    });
-    return result;
-  }
-
-  const laneX = stackLaneX(side);
-  result[inbounder.playerId] = { x: laneX, y: COURT.inbounderY };
-  line.forEach((slot, i) => {
-    const y = STACK_LINE_Y[i] ?? Math.min(COURT_BOUNDS.maxY, THIRD_HASH_Y + i * 11);
-    result[slot.playerId] = { x: laneX, y };
-  });
-  return result;
+  if (!inbounder) return {};
+  const lineIds = lineup.filter((s) => s.playerId !== inbounder.playerId).map((s) => s.playerId);
+  return placeOrderedStack(inbounder.playerId, lineIds, side);
 }
 
 /** Mirrors all player x-coordinates horizontally across the basket (x = 50). */
@@ -294,6 +301,44 @@ export function mirrorPositions(positions: Record<PlayerId, CourtPoint>): Record
     mirrored[id] = { x: roundCoord(100 - pt.x), y: pt.y };
   }
   return mirrored;
+}
+
+/**
+ * Converts stack coordinates from `fromSide` to `toSide` while preserving the
+ * coach's custom player order (inbounder + 1st–4th stack spots):
+ * - Same side: returns a shallow copy unchanged.
+ * - Same orientation (left↔right lane or left↔right sideline): mirrors exact
+ *   dragged coordinates horizontally across x = 50.
+ * - Cross orientation (baseline↔sideline): extracts the current inbounder and
+ *   stack order by distance from the `fromSide` boundary and lays those players
+ *   out along `toSide` in the exact same order.
+ */
+export function convertStackPositions(
+  lineup: Lineup,
+  positions: Record<PlayerId, CourtPoint>,
+  fromSide: StackSide,
+  toSide: StackSide,
+): Record<PlayerId, CourtPoint> {
+  if (fromSide === toSide) return { ...positions };
+  if (isSidelineStack(fromSide) === isSidelineStack(toSide)) {
+    return mirrorPositions(positions);
+  }
+  const ordered = [...lineup]
+    .filter((s) => positions[s.playerId] !== undefined)
+    .sort((a, b) => {
+      const pa = positions[a.playerId]!;
+      const pb = positions[b.playerId]!;
+      if (fromSide === 'left-sideline') return pa.x - pb.x || pa.y - pb.y || a.playerId.localeCompare(b.playerId);
+      if (fromSide === 'right-sideline') return pb.x - pa.x || pa.y - pb.y || a.playerId.localeCompare(b.playerId);
+      return pa.y - pb.y || pa.x - pb.x || a.playerId.localeCompare(b.playerId);
+    });
+  if (ordered.length === 0) return defaultStackPositions(lineup, toSide);
+  const [inbounder, ...rest] = ordered;
+  return placeOrderedStack(
+    inbounder!.playerId,
+    rest.map((s) => s.playerId),
+    toSide,
+  );
 }
 
 export interface ResolvedPlayCards {

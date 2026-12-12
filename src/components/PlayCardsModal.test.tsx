@@ -226,6 +226,45 @@ describe('PlayCardsModal', () => {
     expect(harper.style.left).toBe(`${rightSideDefaults.c1!.x}%`);
   });
 
+  it('keeps custom stack player order when switching between baseline and sideline stacks', async () => {
+    const user = userEvent.setup();
+    render(
+      <Harness
+        initial={{
+          stack: {
+            side: 'right',
+            positions: {
+              // Avery (g1) as custom inbounder, Harper (c1) at 4th spot
+              g1: { x: 63, y: 7.5 },
+              f2: { x: 63, y: 36 },
+              f1: { x: 63, y: 50.5 },
+              g2: { x: 63, y: 65 },
+              c1: { x: 63, y: 79.5 },
+            },
+          },
+        }}
+      />,
+    );
+
+    await user.click(screen.getByRole('tab', { name: 'Inbounding Stack' }));
+    expect(screen.getByRole('button', { name: /Avery.*inbounder/ })).toBeInTheDocument();
+
+    // Switch baseline → Left side sideline → Right side sideline → Left lane: Avery stays inbounder, Devon stays #1, Harper stays #4
+    await user.click(screen.getByRole('radio', { name: 'Left side' }));
+    expect(screen.getByRole('button', { name: /Avery.*inbounder/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Devon.*stack position 1/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Harper.*stack position 4/ })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('radio', { name: 'Right side' }));
+    expect(screen.getByRole('button', { name: /Avery.*inbounder/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Devon.*stack position 1/ })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('radio', { name: 'Left lane' }));
+    expect(screen.getByRole('button', { name: /Avery.*inbounder/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Devon.*stack position 1/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Harper.*stack position 4/ })).toBeInTheDocument();
+  });
+
   it('toggles Defense zone overlays, shifts players and zones with ball presets and drag, and keeps Box & 1 spy stationary', async () => {
     const user = userEvent.setup();
     render(<Harness />);
