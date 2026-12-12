@@ -4,10 +4,12 @@ import {
   COURT,
   SIDELINE_STACK_Y,
   clampPoint,
+  isGenericPlayerId,
   isSidelineStack,
   type StackMove,
   type StackPlan,
 } from '../domain/playCards';
+import { shortPlayerName } from '../domain/playerName';
 import {
   clampBallPoint,
   smoothClosedPath,
@@ -396,7 +398,11 @@ export function HalfCourt({
       {/* Draggable player tokens */}
       {lineup.map((slot) => {
         const player = byId.get(slot.playerId);
-        const name = player?.name ?? 'Unknown';
+        const name = player
+          ? isGenericPlayerId(slot.playerId)
+            ? player.name
+            : shortPlayerName(player.name)
+          : 'Unknown';
         const number = player?.number ?? '';
         const pos = shortPos(slot.positionId);
         const isDragging = dragging?.playerId === slot.playerId;

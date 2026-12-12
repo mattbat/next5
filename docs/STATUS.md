@@ -53,7 +53,7 @@ Last updated: 2026-11-05 (iPhone checks done, docs refreshed)
 |----|--------|-------|
 | M1 | ✅ | Create, rename, archive and delete. A team's Settings tab → **Archive team** hides it from the Teams list and keeps its players, games and stats; the Teams screen's **Show archived teams** lists them. An archived team opens as usual with an "Archived" banner and **Unarchive**, and **+ New game** is hidden until it's unarchived. Uses the existing `archived` field, so the schema didn't change. |
 | M2 | ✅ | New games start from the team's defaults. |
-| M3 | ✅ | Add players, mark them inactive, edit positions and skill. Past games keep their lineups. Adding a player with a name already on the roster warns and suggests a last initial. |
+| M3 | ✅ | Add players, mark them inactive, edit positions and skill. Past games keep their lineups. Adding a player with a name already on the roster warns and suggests a last initial. Full names show on the Roster tab and player editor; every other screen shortens "First Last" to "First L." (`src/domain/playerName.ts`). |
 | M4 | ➖ | Dropped (decision 2026-11-03): teams are mostly new each season. |
 
 ## 8. Pregame planning
@@ -241,3 +241,4 @@ Ideas only. Nothing here is decided or built yet. (Added 2026-11-04.)
 - [x] **Update button did nothing until the app was force-closed:** after **Update**, the app waited for a signal from the phone that the new version had taken over, and in the iPhone Home Screen app that signal doesn't always come. It now reloads when the new version takes over, or after 3 seconds at most, and the button shows **Updating…**. Not caused by the help pages or intro. In Chrome the update worked both before and after the fix. The iPhone case can't be tested here (no Safari). (Reported 2026-11-04.) Checked on an iPhone (2026-11-05).
 - [x] **Cleaner Teams screen:** removed the "Everything is saved on this phone. Version …" line from the bottom of the Teams screen. The version and the Diagnostics link are in Settings → App, and Diagnostics' Back button now returns to Settings. (Requested 2026-11-04.)
 - [x] **Teams screen add field (minor, later):** change the button text from "Add team" back to "Add", and make sure the placeholder "New team name, e.g. 8U Thunder" fits in the text box without being cut off. (Requested 2026-11-03.)
+- [x] **Shorten player names outside Roster:** show full names on the Roster tab and player editor, and shorten "First Last" to "First L." everywhere else (Game Setup, Plan, Game Day, Play Cards, Final, Season Stats, Practice, and shared plan text). CSV exports and backups keep the full stored name. (Requested 2026-12-11.)

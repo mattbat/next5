@@ -3,6 +3,7 @@ import { Jersey, PositionChip, PositionChips, Sheet } from '../components/ui';
 import type { Game, Player, Position } from '../data/types';
 import { benchFor, statusLabel, type ReplanResult } from '../domain/changes';
 import { describeWarning, segmentLabel, sortLineup } from '../domain/game';
+import { displayPlayerName, shortPlayerName } from '../domain/playerName';
 import { paths } from '../router';
 import { HelpLink } from '../help/parts';
 
@@ -18,7 +19,7 @@ function PlayerRow({ player, meta, onClick }: { player: Player | undefined; meta
       <button type="button" className="list-item" onClick={onClick}>
         <Jersey number={player?.number ?? ''} />
         <span className="list-title">
-          {player?.name ?? 'Unknown'}
+          {displayPlayerName(player)}
           {meta && <span className="list-sub">{meta}</span>}
         </span>
         <span className="chevron">›</span>
@@ -77,7 +78,7 @@ export function ChoosePlayerSheet({
       <li key={id}>
         <button type="button" className="list-item" onClick={() => onPick(id)}>
           <Jersey number={player?.number ?? ''} />
-          <span className="list-title">{player?.name ?? 'Unknown'}</span>
+          <span className="list-title">{displayPlayerName(player)}</span>
           <PositionChips skills={player?.skills ?? {}} positions={positions} highlight={spotPosition} />
         </button>
       </li>
@@ -89,7 +90,7 @@ export function ChoosePlayerSheet({
     return (
       <Sheet title={title} onClose={onClose}>
         <div className="confirm" role="alert">
-          <strong>Heads up: putting in {player?.name ?? 'this player'} breaks your rules.</strong>
+          <strong>Heads up: putting in {displayPlayerName(player, 'this player')} breaks your rules.</strong>
           <ul className="warnings">
             {pending.warnings.map((w) => (
               <li key={w}>{w}</li>
@@ -163,7 +164,7 @@ export function PlayerActionsSheet({
   const hasNext = game.current + 1 < game.plan.length;
 
   return (
-    <Sheet title={player.name} onClose={onClose}>
+    <Sheet title={shortPlayerName(player.name)} onClose={onClose}>
       <p className="hint">
         {!attending ? 'Not marked as attending this game.' : onCourt ? 'On the court now.' : 'On the bench.'}
         {label && ` ${label}.`}
@@ -220,7 +221,7 @@ export function ReplanSheet({
   onAccept: (game: Game) => void;
   onClose: () => void;
 }) {
-  const name = (id: string) => byId.get(id)?.name ?? 'Unknown';
+  const name = (id: string) => displayPlayerName(byId.get(id));
   if (!preview.ok) {
     return (
       <Sheet title="Can't re-plan" onClose={onClose}>
@@ -233,7 +234,7 @@ export function ReplanSheet({
       </Sheet>
     );
   }
-  const names = new Map([...byId.values()].map((p) => [p.id, p.name]));
+  const names = new Map([...byId.values()].map((p) => [p.id, shortPlayerName(p.name)]));
   return (
     <Sheet title="Re-plan the rest of the game" onClose={onClose}>
       <p className="hint">

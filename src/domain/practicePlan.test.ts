@@ -259,4 +259,22 @@ describe('coaches’ plan with rotating stations (PR4b)', () => {
     });
     expect(coachesPlanText(p, team, DRILLS, roster)).not.toContain('Rotation');
   });
+
+  it('shortens "First Last" player names in stations and scrimmage teams', () => {
+    const fullRoster = [
+      { ...player('Avery'), name: 'Avery Brooks' },
+      { ...player('Blake'), name: 'Blake Carter' },
+    ];
+    const p = practice({
+      attending: ['Avery', 'Blake'],
+      teams: { A: ['Avery'], B: ['Blake'] },
+      blocks: [block('b1', 10, [station('post', { group: 'A' })])],
+    });
+    const t = coachesPlanText(p, team, DRILLS, fullRoster);
+    expect(t).toContain('Players: Team A (Avery B.)');
+    expect(t).toContain('Team A: Avery B.');
+    expect(t).toContain('Team B: Blake C.');
+    expect(t).not.toContain('Brooks');
+    expect(t).not.toContain('Carter');
+  });
 });

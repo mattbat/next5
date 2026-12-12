@@ -6,6 +6,7 @@ import {
 } from '../data/repo';
 import type { Player, Practice, Team } from '../data/types';
 import { practiceBaseLineup, practiceCardLineup } from '../domain/playCards';
+import { shortPlayerName } from '../domain/playerName';
 import { PlayCardsModal } from './PlayCardsModal';
 import { Jersey, PositionChips, Sheet } from './ui';
 
@@ -153,18 +154,19 @@ export function PracticePlayCards({ practice, team, roster, drillTitle, onClose 
                 {attending.map((p) => {
                   const checked = selectedSet.has(p.id);
                   const disabled = !checked && selectedIds.length >= 5;
+                  const label = shortPlayerName(p.name);
                   return (
                     <li key={p.id}>
                       <label className={`list-item check ${disabled ? 'disabled' : ''}`}>
                         <Jersey number={p.number} />
-                        <span className="list-title">{p.name}</span>
+                        <span className="list-title">{label}</span>
                         <PositionChips skills={p.skills} positions={team.positions} />
                         <input
                           type="checkbox"
                           checked={checked}
                           disabled={disabled}
                           onChange={() => void togglePracticePlayCardPlayer(practice.id, p.id)}
-                          aria-label={`${p.name} on play cards`}
+                          aria-label={`${label} on play cards`}
                         />
                         <span className="checkmark" aria-hidden />
                       </label>
