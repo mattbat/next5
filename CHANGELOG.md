@@ -4,6 +4,12 @@ What changed in each release of next5, in plain words for coaches. Newest first.
 
 Changes that are merged but not released yet wait as notes in [`changes/`](changes/README.md). See "Releases" in the README for how a release is made.
 
+## 0.10.2 (2026-12-13)
+
+### Improved
+
+- Faster lineup generation and smoother practice timer audio with lower memory use on your phone.
+
 ## 0.10.1 (2026-12-12)
 
 ### Improved
