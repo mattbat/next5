@@ -72,52 +72,70 @@ export function skillStackPenalty(lineup: Lineup, byId: Map<PlayerId, EnginePlay
  */
 export function analyzePlan(plan: Lineup[], options: AnalyzeOptions): PlanAnalysis {
   const { players, rules, unavailable, previous } = options;
-  const byId = new Map(players.map((p) => [p.id, p]));
+  const byId = rules.balanceSkill ? new Map(players.map((p) => [p.id, p])) : null;
+  const n = players.length;
   const played: Record<PlayerId, number> = {};
   const available: Record<PlayerId, number> = {};
-  const expected: Record<PlayerId, number> = {};
-  const streak: Record<PlayerId, number> = {};
-  const streakStart: Record<PlayerId, number> = {};
+  const playedArr = new Int32Array(n);
+  const availArr = new Int32Array(n);
+  const expectedArr = new Float64Array(n);
+  const streakArr = new Int32Array(n);
+  const streakStartArr = new Int32Array(n);
   const worstStreak = new Map<PlayerId, { start: number; length: number; limit: number }>();
-  for (const p of players) {
-    played[p.id] = 0;
-    available[p.id] = 0;
-    expected[p.id] = 0;
-    streak[p.id] = 0;
-  }
 
   let benchExcess = 0;
   let skillPenalty = 0;
   let changes = 0;
   const warnings: Warning[] = [];
+  const segAvail = new Uint8Array(n);
 
-  plan.forEach((lineup, segment) => {
-    const onCourt = new Set(lineup.map((s) => s.playerId));
-    const avail = players.filter((p) => isAvailable(unavailable, p.id, segment));
-    const limit = benchLimit(avail.length);
-    for (const p of players) {
-      if (!avail.includes(p)) {
-        streak[p.id] = 0;
+  for (let segment = 0; segment < plan.length; segment++) {
+    const lineup = plan[segment]!;
+    let availCount = 0;
+    if (unavailable) {
+      for (let i = 0; i < n; i++) {
+        const ok = isAvailable(unavailable, players[i]!.id, segment) ? 1 : 0;
+        segAvail[i] = ok;
+        availCount += ok;
+      }
+    } else {
+      availCount = n;
+    }
+    const limit = benchLimit(availCount);
+    const share = availCount > 0 ? COURT_SIZE / availCount : 0;
+
+    for (let i = 0; i < n; i++) {
+      if (unavailable && segAvail[i] === 0) {
+        streakArr[i] = 0;
         continue;
       }
-      available[p.id]! += 1;
-      expected[p.id]! += COURT_SIZE / avail.length;
-      if (onCourt.has(p.id)) {
-        played[p.id]! += 1;
-        streak[p.id] = 0;
+      availArr[i]! += 1;
+      expectedArr[i]! += share;
+      const pid = players[i]!.id;
+      let on = false;
+      for (let j = 0; j < lineup.length; j++) {
+        if (lineup[j]!.playerId === pid) {
+          on = true;
+          break;
+        }
+      }
+      if (on) {
+        playedArr[i]! += 1;
+        streakArr[i] = 0;
         continue;
       }
-      if (streak[p.id] === 0) streakStart[p.id] = segment;
-      streak[p.id]! += 1;
-      if (streak[p.id]! > limit) {
+      if (streakArr[i] === 0) streakStartArr[i] = segment;
+      const nextStreak = streakArr[i]! + 1;
+      streakArr[i] = nextStreak;
+      if (nextStreak > limit) {
         benchExcess += 1;
-        const worst = worstStreak.get(p.id);
-        if (!worst || streak[p.id]! > worst.length) {
-          worstStreak.set(p.id, { start: streakStart[p.id]!, length: streak[p.id]!, limit });
+        const worst = worstStreak.get(pid);
+        if (!worst || nextStreak > worst.length) {
+          worstStreak.set(pid, { start: streakStartArr[i]!, length: nextStreak, limit });
         }
       }
     }
-    if (rules.balanceSkill) {
+    if (byId) {
       const penalty = skillStackPenalty(lineup, byId);
       if (penalty > 0) {
         skillPenalty += penalty;
@@ -126,27 +144,57 @@ export function analyzePlan(plan: Lineup[], options: AnalyzeOptions): PlanAnalys
     }
     const before = previous?.[segment];
     if (before) {
-      const kept = new Set(before.map((s) => s.playerId));
-      changes += lineup.filter((s) => !kept.has(s.playerId)).length;
+      for (let j = 0; j < lineup.length; j++) {
+        const pid = lineup[j]!.playerId;
+        let wasIn = false;
+        for (let k = 0; k < before.length; k++) {
+          if (before[k]!.playerId === pid) {
+            wasIn = true;
+            break;
+          }
+        }
+        if (!wasIn) changes++;
+      }
     }
-  });
+  }
+
+  for (let i = 0; i < n; i++) {
+    const pid = players[i]!.id;
+    played[pid] = playedArr[i]!;
+    available[pid] = availArr[i]!;
+  }
 
   // Equal time: compare each player's segments to their fair share of the
   // segments they were available for. With no absences this is max - min.
-  const eligible = players.filter((p) => available[p.id]! > 0);
+  let max = -Infinity;
+  let min = Infinity;
+  let eligibleCount = 0;
+  for (let i = 0; i < n; i++) {
+    if (availArr[i]! > 0) {
+      eligibleCount++;
+      const d = playedArr[i]! - expectedArr[i]!;
+      if (d > max) max = d;
+      if (d < min) min = d;
+    }
+  }
   let spread = 0;
-  if (eligible.length > 0) {
-    const deviation = eligible.map((p) => ({ id: p.id, d: played[p.id]! - expected[p.id]! }));
-    const max = Math.max(...deviation.map((x) => x.d));
-    const min = Math.min(...deviation.map((x) => x.d));
+  if (eligibleCount > 0) {
     spread = max - min;
     // With no absences the spread is a whole number, so this means "differs by 2+".
     // With absences, fair shares are fractional and we allow a little slack.
     if (rules.equalTime && spread > 1.5) {
+      const most: PlayerId[] = [];
+      const fewest: PlayerId[] = [];
+      for (let i = 0; i < n; i++) {
+        if (availArr[i]! === 0) continue;
+        const d = playedArr[i]! - expectedArr[i]!;
+        if (d > max - EPSILON) most.push(players[i]!.id);
+        if (d < min + EPSILON) fewest.push(players[i]!.id);
+      }
       warnings.unshift({
         kind: 'equal-time',
-        most: deviation.filter((x) => x.d > max - EPSILON).map((x) => x.id),
-        fewest: deviation.filter((x) => x.d < min + EPSILON).map((x) => x.id),
+        most,
+        fewest,
         spread: Math.round(spread),
       });
     }

@@ -188,7 +188,7 @@ Tests: `src/domain/practice.test.ts` (with property tests for team splits and dr
 | Q-1 | ✅ | `npm run check` runs everything. |
 | Q-2 | ✅ | Example and property tests, plus a performance check. `src/domain/gameday.property.test.ts` runs random game-day action sequences (2026-11-04). |
 | Q-3 | ✅ | Storage, migrations, backup and restore, game logic, game-day changes, plan editing, stats and CSV export, and screens are covered. |
-| Q-4 | ✅ | WebKit at iPhone sizes: the full game flow (including stepping through the plan and a lock), adding players, an injury with re-plan and overtime, and Game Day fitting five screen sizes. Offline launch in Chromium. Data surviving an update is covered by the migration test (T7). |
+| Q-4 | ✅ | Playwright at iPhone sizes: WebKit verifies Game Day fitting all five iPhone sizes (plus wide-font and practice layouts on CI); parallel mobile Chromium verifies the full game flow (including stepping through the plan and a lock), adding players, injury re-plan and overtime, handoff, backup/restore, play cards, help, practice, and offline launch. Data surviving an update is covered by the migration test (T7). |
 | Q-5 | ✅ | Enforced: 95% for the engine and 80% overall. Currently about 100% and 97%. |
 | Q-6 | ✅ | `.github/workflows/ci.yml`. Pull requests also need a changelog note (REL3); deploying happens on releases only (REL2). |
 | Q-7 | ✅ | |

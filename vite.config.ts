@@ -49,8 +49,24 @@ function betaPage(): Plugin {
   };
 }
 
-/** Unit tests that need no DOM (see `test.projects`). */
-const LOGIC_TESTS = ['src/engine/**/*.test.ts', 'src/domain/**/*.test.ts'];
+/** Unit tests that need no DOM and no IndexedDB (see `test.projects`). */
+const LOGIC_TESTS = [
+  'src/engine/**/*.test.ts',
+  'src/domain/**/*.test.ts',
+  'src/data/practicePdf.test.ts',
+  'src/data/gameOverviewPdf.test.ts',
+];
+/** Data tests that need IndexedDB (`fake-indexeddb`) but no DOM. */
+const DATA_TESTS = [
+  'src/data/repo.test.ts',
+  'src/data/practice.test.ts',
+  'src/data/handoff.test.ts',
+  'src/data/validate.test.ts',
+];
+/** Pure Node tests that use `vi.mock()` and run isolated without jsdom. */
+const NODE_ISOLATED_TESTS = ['src/practiceSound.test.ts'];
+/** DOM tests whose `vi.mock()` targets a module already loaded by other DOM tests. */
+const DOM_ISOLATED_TESTS = ['src/screens/Beta.test.tsx'];
 
 export default defineConfig({
   base,
@@ -93,20 +109,61 @@ export default defineConfig({
     }),
   ],
   test: {
-    setupFiles: ['src/test/setup.ts'],
     // Screen walkthroughs run alongside the property tests and can exceed the
     // 5s default on busy machines.
     testTimeout: 20_000,
-    // The engine and game logic are pure (no DOM), so they skip the cost of
-    // starting a browser environment for each file.
+    // Pure logic and IndexedDB-only suites run in Node without booting jsdom.
+    // Non-mocking suites share their worker environment (`isolate: false`) so
+    // jsdom and React aren't re-initialized for every single test file.
     projects: [
       {
         extends: true,
-        test: { name: 'logic', environment: 'node', include: [...LOGIC_TESTS, 'scripts/**/*.test.mjs'] },
+        test: {
+          name: 'logic',
+          environment: 'node',
+          isolate: false,
+          include: [...LOGIC_TESTS, 'scripts/**/*.test.mjs'],
+        },
       },
       {
         extends: true,
-        test: { name: 'dom', environment: 'jsdom', include: ['src/**/*.test.{ts,tsx}'], exclude: LOGIC_TESTS },
+        test: {
+          name: 'data',
+          environment: 'node',
+          isolate: false,
+          setupFiles: ['src/test/setup-data.ts'],
+          include: DATA_TESTS,
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: 'node-isolated',
+          environment: 'node',
+          isolate: true,
+          include: NODE_ISOLATED_TESTS,
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: 'dom',
+          environment: 'jsdom',
+          isolate: false,
+          setupFiles: ['src/test/setup.ts'],
+          include: ['src/**/*.test.{ts,tsx}'],
+          exclude: [...LOGIC_TESTS, ...DATA_TESTS, ...NODE_ISOLATED_TESTS, ...DOM_ISOLATED_TESTS],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: 'dom-isolated',
+          environment: 'jsdom',
+          isolate: true,
+          setupFiles: ['src/test/setup.ts'],
+          include: DOM_ISOLATED_TESTS,
+        },
       },
     ],
     coverage: {

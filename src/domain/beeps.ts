@@ -109,24 +109,51 @@ export function beepsLength(style: BeepStyle, count: number): number {
 export function renderBeeps(events: BeepEvent[], style: BeepStyle, rate = SAMPLE_RATE): Uint8Array {
   const voice = VOICES[style];
   const end = Math.max(0, ...events.map((e) => e.at / 1000 + beepsLength(style, e.count))) + 0.5;
-  const mix = new Float32Array(Math.ceil(end * rate));
+  const total = Math.ceil(end * rate);
+  const out = new Uint8Array(total);
+  out.fill(128);
+  if (events.length === 0) return out;
+
   const perBeep = Math.round(voice.length * rate);
-  // Each style's wave is the same every time, so work it out once per beep of a group.
-  for (const e of events) {
-    for (let i = 0; i < e.count; i++) {
-      const start = Math.round((e.at / 1000 + i * (voice.length + voice.gap)) * rate);
-      for (let s = 0; s < perBeep && start + s < mix.length; s++) {
-        mix[start + s]! += voice.wave(s / rate, i, e.count);
-      }
-    }
-  }
-  const out = new Uint8Array(mix.length);
   // Normalise each voice to its loudest point so every style plays at the same volume.
   let max = 0;
   for (let s = 0; s < perBeep; s++) max = Math.max(max, Math.abs(voice.wave(s / rate, 0, 1)));
   const scale = (PEAK * 127) / (max || 1);
-  for (let s = 0; s < mix.length; s++) {
-    out[s] = 128 + Math.max(-128, Math.min(127, Math.round(mix[s]! * scale)));
+
+  // Collect individual beep spans and mix only the active windows instead of
+  // iterating over millions of silent samples.
+  const spans: { start: number; end: number; i: number; count: number }[] = [];
+  for (const e of events) {
+    for (let i = 0; i < e.count; i++) {
+      const start = Math.round((e.at / 1000 + i * (voice.length + voice.gap)) * rate);
+      const stop = Math.min(total, start + perBeep);
+      if (stop > 0 && start < total) spans.push({ start, end: stop, i, count: e.count });
+    }
+  }
+  spans.sort((a, b) => a.start - b.start);
+
+  let idx = 0;
+  while (idx < spans.length) {
+    const cStart = Math.max(0, spans[idx]!.start);
+    let cEnd = spans[idx]!.end;
+    let j = idx + 1;
+    while (j < spans.length && spans[j]!.start < cEnd) {
+      if (spans[j]!.end > cEnd) cEnd = spans[j]!.end;
+      j++;
+    }
+    const mix = new Float32Array(cEnd - cStart);
+    for (let k = idx; k < j; k++) {
+      const sp = spans[k]!;
+      const sFrom = Math.max(0, cStart - sp.start);
+      const sTo = sp.end - sp.start;
+      for (let s = sFrom; s < sTo; s++) {
+        mix[sp.start + s - cStart]! += voice.wave(s / rate, sp.i, sp.count);
+      }
+    }
+    for (let s = 0; s < mix.length; s++) {
+      out[cStart + s] = 128 + Math.max(-128, Math.min(127, Math.round(mix[s]! * scale)));
+    }
+    idx = j;
   }
   return out;
 }

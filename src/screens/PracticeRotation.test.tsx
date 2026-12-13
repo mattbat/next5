@@ -1,25 +1,36 @@
 /** Rotating stations through the real screens (PR4b). */
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
 import { db } from '../data/db';
 import { createDemoTeam, createDrill, createPractice, editPractice } from '../data/repo';
 import type { Practice } from '../data/types';
-import { beep, leaveTrack, playTrack, setTrackControls, stopTrack, type TrackControls } from '../practiceSound';
+import * as practiceSound from '../practiceSound';
+import type { TrackControls } from '../practiceSound';
 import { paths } from '../router';
 import { PracticeRunScreen } from './PracticeRunScreen';
 
-vi.mock('../practiceSound', () => ({ beep: vi.fn(), unlock: vi.fn(), soundOn: () => true, setSoundOn: vi.fn(), playTrack: vi.fn(), stopTrack: vi.fn(), leaveTrack: vi.fn(), setTrackControls: vi.fn() }));
+let beep: ReturnType<typeof vi.spyOn>;
+let playTrack: ReturnType<typeof vi.spyOn>;
+let leaveTrack: ReturnType<typeof vi.spyOn>;
+let setTrackControls: ReturnType<typeof vi.spyOn>;
 
 beforeEach(async () => {
   await Promise.all([db.teams.clear(), db.players.clear(), db.games.clear(), db.drills.clear(), db.practices.clear()]);
   localStorage.clear();
-  vi.mocked(beep).mockClear();
-  vi.mocked(playTrack).mockClear();
-  vi.mocked(stopTrack).mockClear();
-  vi.mocked(leaveTrack).mockClear();
-  vi.mocked(setTrackControls).mockClear();
+  beep = vi.spyOn(practiceSound, 'beep').mockImplementation(() => {});
+  vi.spyOn(practiceSound, 'unlock').mockImplementation(() => {});
+  vi.spyOn(practiceSound, 'soundOn').mockReturnValue(true);
+  vi.spyOn(practiceSound, 'setSoundOn').mockImplementation(() => {});
+  playTrack = vi.spyOn(practiceSound, 'playTrack').mockImplementation(() => {});
+  vi.spyOn(practiceSound, 'stopTrack').mockImplementation(() => {});
+  leaveTrack = vi.spyOn(practiceSound, 'leaveTrack').mockImplementation(() => {});
+  setTrackControls = vi.spyOn(practiceSound, 'setTrackControls').mockImplementation(() => {});
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 async function goTo(hash: string) {
@@ -85,7 +96,7 @@ describe('rotating stations (PR4b)', () => {
     expect(await screen.findByText('Rotation 2 of 2 · last one')).toBeInTheDocument();
     expect(screen.getByText('Coach Sam · Team B · Half court')).toBeInTheDocument();
     expect(screen.getByText('Coach Lee · Team A · Half court')).toBeInTheDocument();
-    expect(beep).toHaveBeenCalledWith(2);
+    await waitFor(() => expect(beep).toHaveBeenCalledWith(2));
     expect(beep).toHaveBeenCalledTimes(1);
 
     // +1 min goes to this rotation only.
@@ -125,10 +136,10 @@ describe('rotating stations (PR4b)', () => {
       })),
     );
     // Paused: nothing left to beep. Ticking clock alone doesn't remake it.
-    const calls = vi.mocked(playTrack).mock.calls.length;
+    const calls = playTrack.mock.calls.length;
     await user.click(screen.getByRole('button', { name: 'Pause' }));
     await waitFor(() => expect(playTrack).toHaveBeenLastCalledWith([], expect.objectContaining({ elapsed: 60 })));
-    expect(vi.mocked(playTrack).mock.calls.length).toBe(calls + 1);
+    expect(playTrack.mock.calls.length).toBe(calls + 1);
     unmount();
     expect(leaveTrack).toHaveBeenCalled();
   });
@@ -140,7 +151,7 @@ describe('rotating stations (PR4b)', () => {
     await screen.findByRole('button', { name: 'Pause' });
     // The screen hands over the buttons once it has rendered.
     await waitFor(() => expect(setTrackControls).toHaveBeenCalled());
-    const controls = vi.mocked(setTrackControls).mock.calls[0]![0] as TrackControls;
+    const controls = setTrackControls.mock.calls[0]![0] as TrackControls;
 
     await act(async () => controls.pause());
     expect(await screen.findByRole('button', { name: 'Resume' })).toBeInTheDocument();

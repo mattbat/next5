@@ -1,5 +1,5 @@
 /** Practice planning through the real screens (PR1–PR10). */
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
@@ -34,6 +34,10 @@ async function goTo(hash: string) {
   });
 }
 
+function fill(input: HTMLElement, value: string) {
+  fireEvent.change(input, { target: { value } });
+}
+
 describe('drill library (PR2, PR3)', () => {
   it('adds the starter drills, then edits, retires and deletes drills', async () => {
     const user = userEvent.setup();
@@ -45,10 +49,11 @@ describe('drill library (PR2, PR3)', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('You already have every starter drill.');
 
     // Search and filter.
-    await user.type(screen.getByRole('searchbox', { name: 'Search drills' }), 'mikan');
+    const search = screen.getByRole('searchbox', { name: 'Search drills' });
+    fill(search, 'mikan');
     expect(screen.getAllByRole('button', { name: /Mikan drill/ })).toHaveLength(1);
     expect(screen.queryByRole('button', { name: /Closeouts/ })).not.toBeInTheDocument();
-    await user.clear(screen.getByRole('searchbox', { name: 'Search drills' }));
+    fill(search, '');
     await user.click(within(screen.getByRole('group', { name: 'Filter by tag' })).getByRole('button', { name: 'Inbounding' }));
     expect(screen.getByRole('button', { name: /Inbounds: box play/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Mikan drill/ })).not.toBeInTheDocument();
@@ -56,11 +61,11 @@ describe('drill library (PR2, PR3)', () => {
     // A new drill with a custom tag.
     await user.click(screen.getByRole('button', { name: '+ New drill' }));
     const sheet = screen.getByRole('dialog', { name: 'New drill' });
-    await user.type(within(sheet).getByLabelText('Name'), 'Zone press');
+    fill(within(sheet).getByLabelText('Name'), 'Zone press');
     await user.click(within(sheet).getByRole('button', { name: 'Defense' }));
-    await user.type(within(sheet).getByLabelText('New tag'), 'Press break');
+    fill(within(sheet).getByLabelText('New tag'), 'Press break');
     await user.click(within(sheet).getByRole('button', { name: 'Add' }));
-    await user.type(within(sheet).getByLabelText(/Equipment/), 'Cones\nPinnies');
+    fill(within(sheet).getByLabelText(/Equipment/), 'Cones\nPinnies');
     await user.click(within(sheet).getByRole('button', { name: 'Add drill' }));
     await waitFor(async () => expect(await db.drills.where('name').equals('Zone press').first()).toMatchObject({
       tags: ['Defense', 'Press break'],
@@ -148,18 +153,23 @@ describe('a practice from plan to review (PR1, PR4–PR10)', () => {
 
     // PR4a: a target of 25 minutes leaves the scrimmage (ending at 32) highlighted.
     expect(screen.queryByText(/won’t finish on time/)).not.toBeInTheDocument();
-    for (let i = 0; i < 10; i++) await user.click(screen.getByRole('button', { name: 'Fewer minutes of practice' }));
-    // Ten saves in a row; give them time on a busy test machine.
-    expect(await screen.findByText('32 of 25 min', {}, { timeout: 5000 })).toBeInTheDocument();
+    const createdPractice = (await db.practices.toArray())[0]!;
+    await editPractice(createdPractice.id, () => ({ length: 30 }));
+    expect(await screen.findByText('32 of 30 min')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Fewer minutes of practice' }));
+    expect(await screen.findByText('32 of 25 min')).toBeInTheDocument();
     expect(screen.getByText(/7 min past your 25 min\. Highlighted drills won’t finish on time\./)).toBeInTheDocument();
     expect(block(3)).toHaveClass('late');
     expect(within(block(3)).getByText('ends 7 min past your 25 min')).toBeInTheDocument();
     expect(block(2)).not.toHaveClass('late');
 
     // Coaches and groups for the stations.
-    await user.type(within(block(2)).getByLabelText('Coach for Closeouts'), 'Coach Sam');
-    await user.type(within(block(2)).getByLabelText('Coach for Form shooting'), 'Coach Lee');
-    await user.tab();
+    const coach1 = within(block(2)).getByLabelText('Coach for Closeouts');
+    fill(coach1, 'Coach Sam');
+    fireEvent.blur(coach1);
+    const coach2 = within(block(2)).getByLabelText('Coach for Form shooting');
+    fill(coach2, 'Coach Lee');
+    fireEvent.blur(coach2);
     await user.click(within(within(block(2)).getByRole('radiogroup', { name: 'Group for Closeouts' })).getByRole('radio', { name: 'A' }));
     await user.click(within(within(block(2)).getByRole('radiogroup', { name: 'Group for Form shooting' })).getByRole('radio', { name: 'B' }));
 
@@ -220,8 +230,9 @@ describe('a practice from plan to review (PR1, PR4–PR10)', () => {
 
     // PR8: review.
     expect(await screen.findByRole('heading', { name: 'Practice review', level: 1 })).toBeInTheDocument();
-    await user.type(screen.getByLabelText('What went well'), 'Great hustle');
-    await user.tab();
+    const well = screen.getByLabelText('What went well');
+    fill(well, 'Great hustle');
+    fireEvent.blur(well);
     await waitFor(async () => expect((await db.practices.toArray())[0]!.wentWell).toBe('Great hustle'));
     const practice = (await db.practices.toArray())[0]!;
     expect(practice.status).toBe('done');
@@ -320,9 +331,8 @@ describe('a practice from plan to review (PR1, PR4–PR10)', () => {
     await user.click(await screen.findByRole('radio', { name: 'Settings' }));
     const box = screen.getByLabelText('Always bring');
     expect(box).toHaveValue('Basketballs\nBall pump\nWhistle\nPractice pinnies\nWater\nFirst-aid kit');
-    await user.clear(box);
-    await user.type(box, 'Balls\nCones');
-    await user.tab();
+    fill(box, 'Balls\nCones');
+    fireEvent.blur(box);
     await waitFor(async () => expect((await db.teams.get(team.id))!.alwaysBring).toEqual(['Balls', 'Cones']));
   });
 

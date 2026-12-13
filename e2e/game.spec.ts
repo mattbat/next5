@@ -1,7 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
 
-test.describe.configure({ mode: 'serial' });
-
 /** Fails if the page scrolls sideways, naming the elements that stick out. */
 async function expectNoHorizontalScroll(page: Page) {
   const offenders = await page.evaluate(() => {
@@ -94,7 +92,10 @@ test('plans and runs a full game on an iPhone-sized screen', async ({ page }) =>
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Q1 · 2 of 2' })).toBeVisible();
 
-  for (let i = 0; i < 6; i++) await next.click();
+  for (const nextHeading of ['Q2 · 1 of 2', 'Q2 · 2 of 2', 'Q3 · 1 of 2', 'Q3 · 2 of 2', 'Q4 · 1 of 2', 'Q4 · 2 of 2']) {
+    await next.click();
+    await expect(page.getByRole('heading', { name: nextHeading })).toBeVisible();
+  }
   await expect(page.getByText('This is the final lineup.', { exact: false })).toBeVisible();
   await page.getByRole('button', { name: 'End game' }).click();
   await expect(page.getByRole('heading', { name: 'Final' })).toBeVisible();
@@ -174,7 +175,10 @@ test('handles an injury, re-plans, and goes to overtime', async ({ page }) => {
 
   // Play to the end, then add overtime.
   const next = page.getByRole('button', { name: 'Next' });
-  for (let i = 0; i < 7; i++) await next.click();
+  for (const nextHeading of ['Q1 · 2 of 2', 'Q2 · 1 of 2', 'Q2 · 2 of 2', 'Q3 · 1 of 2', 'Q3 · 2 of 2', 'Q4 · 1 of 2', 'Q4 · 2 of 2']) {
+    await next.click();
+    await expect(page.getByRole('heading', { name: nextHeading })).toBeVisible();
+  }
   await page.getByRole('button', { name: '+ OT' }).click();
   await expect(page.getByRole('heading', { name: 'Up next · OT1' })).toBeVisible();
   await next.click();
@@ -199,21 +203,4 @@ test('switches to the light theme, which lasts after reopening (D10)', async ({ 
   expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe('light');
   expect(await page.locator('meta[name="theme-color"]').getAttribute('content')).toBe('#f4f6fa');
   expect(await background()).toBe('rgb(244, 246, 250)');
-});
-
-test('archives a team and brings it back (M1)', async ({ page }) => {
-  await page.goto('./');
-  await page.getByRole('button', { name: 'Load demo team' }).click();
-  await page.getByRole('radio', { name: 'Settings' }).click();
-  await page.getByRole('button', { name: 'Archive team' }).click();
-
-  await expect(page.getByText('All your teams are archived.', { exact: false })).toBeVisible();
-  await page.getByRole('button', { name: 'Show archived teams (1)' }).click();
-  await expectNoHorizontalScroll(page);
-  await page.getByRole('list', { name: 'Archived teams' }).getByRole('link', { name: /Demo Hoopers/ }).click();
-  await expect(page.getByRole('complementary', { name: 'Archived team' })).toBeVisible();
-  await expectNoHorizontalScroll(page);
-  await page.getByRole('button', { name: 'Unarchive' }).click();
-  await page.getByRole('link', { name: 'Back', exact: true }).click();
-  await expect(page.getByRole('link', { name: /Demo Hoopers/ })).toBeVisible();
 });

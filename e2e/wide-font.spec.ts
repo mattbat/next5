@@ -12,7 +12,6 @@ test.use({ viewport: { width: 375, height: 667 } });
 const WIDE_FONT = 'body, button, a, input { font-family: Verdana, "DejaVu Sans", sans-serif !important; }';
 
 async function expectFits(page: Page, screen: string) {
-  await page.addStyleTag({ content: WIDE_FONT });
   const offenders = await page.evaluate(() => {
     const width = window.innerWidth;
     if (document.documentElement.scrollWidth <= width) return [];
@@ -25,6 +24,18 @@ async function expectFits(page: Page, screen: string) {
 }
 
 test('every screen fits a narrow phone even with a wide font', async ({ page }) => {
+  await page.addInitScript((css) => {
+    const inject = () => {
+      if (document.getElementById('e2e-wide-font')) return;
+      const style = document.createElement('style');
+      style.id = 'e2e-wide-font';
+      style.textContent = css;
+      document.head.appendChild(style);
+    };
+    if (document.head) inject();
+    else document.addEventListener('DOMContentLoaded', inject, { once: true });
+  }, WIDE_FONT);
+
   await page.goto('./');
   await expectFits(page, 'Teams (empty)');
   await page.getByRole('button', { name: 'Load demo team' }).click();

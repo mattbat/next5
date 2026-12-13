@@ -10,7 +10,6 @@ import { expect, test, type Page } from '@playwright/test';
 const WIDE_FONT = 'body, button, a, input, textarea { font-family: Verdana, "DejaVu Sans", sans-serif !important; }';
 
 async function expectFits(page: Page, screen: string) {
-  await page.addStyleTag({ content: WIDE_FONT });
   const offenders = await page.evaluate(() => {
     const width = window.innerWidth;
     if (document.documentElement.scrollWidth <= width) return [];
@@ -27,6 +26,17 @@ test.use({ viewport: { width: 375, height: 667 } });
 test('plans, runs and reviews a practice on a narrow phone', async ({ page }) => {
   // A long walk through every practice screen; the default 30 s is too tight on a slow machine.
   test.setTimeout(60_000);
+  await page.addInitScript((css) => {
+    const inject = () => {
+      if (document.getElementById('e2e-wide-font')) return;
+      const style = document.createElement('style');
+      style.id = 'e2e-wide-font';
+      style.textContent = css;
+      document.head.appendChild(style);
+    };
+    if (document.head) inject();
+    else document.addEventListener('DOMContentLoaded', inject, { once: true });
+  }, WIDE_FONT);
   await page.goto('./');
   await page.getByRole('button', { name: 'Load demo team' }).click();
   await page.getByRole('radio', { name: 'Practice' }).click();
@@ -59,7 +69,7 @@ test('plans, runs and reviews a practice on a narrow phone', async ({ page }) =>
     const goal = await page.getByRole('listitem', { name: target }).boundingBox();
     await page.mouse.move(handle!.x + handle!.width / 2, handle!.y + handle!.height / 2);
     await page.mouse.down();
-    await page.mouse.move(handle!.x + 10, goal!.y + 10, { steps: 12 });
+    await page.mouse.move(handle!.x + 10, goal!.y + 10, { steps: 4 });
     await page.mouse.up();
   };
   // Middle block in the middle of the screen, so no handle is under the fixed footer.
@@ -99,7 +109,6 @@ test('plans, runs and reviews a practice on a narrow phone', async ({ page }) =>
   await expectFits(page, 'Custom players sheet');
   await sheet.getByRole('button', { name: 'Done' }).click();
   await expect(second.getByRole('button', { name: 'Choose players for Closeouts' })).toContainText('1 player:');
-  await page.addStyleTag({ content: WIDE_FONT });
   const cramped = await second.evaluate((block) =>
     [...block.querySelectorAll('.station-edit, .station-edit *')]
       .filter((el) => el.scrollWidth > el.clientWidth + 1 || (el.matches('.coach-input') && el.clientWidth < 200))

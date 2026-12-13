@@ -73,6 +73,7 @@ jobs:
         run: echo "version=$(node scripts/release.mjs --released '${{ github.event.before }}')" >> "$GITHUB_OUTPUT"
 
   e2e:
+    # Keep exact job name expected by main branch protection (runs WebKit + Chromium).
     name: End-to-end (WebKit, iPhone size)
     runs-on: ubuntu-latest
     steps:

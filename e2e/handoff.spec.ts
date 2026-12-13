@@ -93,7 +93,10 @@ test('coach texts a game to the assistant, who starts it and hands it back mid-g
   await expect(coach.getByText(/You take over from Q2 · 1 of 2/)).toBeVisible();
   await coach.getByRole('button', { name: 'Open here' }).click();
   await expect(coach.getByRole('heading', { name: 'Q2 · 1 of 2' })).toBeVisible();
-  for (let i = 0; i < 5; i++) await coach.getByRole('button', { name: 'Next' }).click();
+  for (const nextHeading of ['Q2 · 2 of 2', 'Q3 · 1 of 2', 'Q3 · 2 of 2', 'Q4 · 1 of 2', 'Q4 · 2 of 2']) {
+    await coach.getByRole('button', { name: 'Next' }).click();
+    await expect(coach.getByRole('heading', { name: nextHeading })).toBeVisible();
+  }
   await coach.getByRole('button', { name: 'End game' }).click();
   await expect(coach.getByRole('heading', { name: 'Final' })).toBeVisible();
   await expect(coach.getByText(/^Segments played out of 8\./)).toBeVisible();

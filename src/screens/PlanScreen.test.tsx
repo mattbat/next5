@@ -7,6 +7,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
 import { db } from '../data/db';
+import * as overviewPdf from '../data/gameOverviewPdf';
 import { createDemoTeam, createGame, saveGame, updatePlayer } from '../data/repo';
 import type { Game } from '../data/types';
 import { planGame, startGame } from '../domain/game';
@@ -102,6 +103,11 @@ describe('stepping through segments', () => {
   it('exports the 8.5x11 game overview PDF from the grid and from Share game without transferring control', async () => {
     const user = userEvent.setup();
     const sharedFiles: File[] = [];
+    // Real PDF rendering is covered in src/data/gameOverviewPdf.test.ts; spy here
+    // to verify the UI triggers it from both buttons without transferring control.
+    const buildPdf = vi
+      .spyOn(overviewPdf, 'buildGameOverviewPdf')
+      .mockResolvedValue(new Blob(['%PDF-1.4'], { type: 'application/pdf' }));
     Object.assign(navigator, {
       canShare: () => true,
       share: vi.fn(async ({ files }: { files?: File[] }) => {
@@ -114,6 +120,7 @@ describe('stepping through segments', () => {
     await user.click(screen.getByRole('radio', { name: 'Grid' }));
     await user.click(screen.getByRole('button', { name: 'Game overview (PDF)' }));
     await waitFor(() => expect(sharedFiles).toHaveLength(1));
+    expect(buildPdf).toHaveBeenCalledTimes(1);
     expect(sharedFiles[0]!.type).toBe('application/pdf');
     expect(sharedFiles[0]!.name).toBe(`Demo Hoopers ${game.date}.pdf`);
     expect(await screen.findByText('Overview PDF shared.')).toBeInTheDocument();
@@ -123,9 +130,11 @@ describe('stepping through segments', () => {
     const dialog = screen.getByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: 'Game overview (PDF)' }));
     await waitFor(() => expect(sharedFiles).toHaveLength(2));
+    expect(buildPdf).toHaveBeenCalledTimes(2);
     expect(await screen.findAllByText('Overview PDF shared.')).toHaveLength(2);
     expect((await savedGame(game.id)).handoff).toBeUndefined();
 
+    buildPdf.mockRestore();
     Object.assign(navigator, { canShare: undefined, share: undefined });
   });
 
@@ -147,7 +156,7 @@ describe('locks (G6) and auto-fill (G7)', () => {
     await user.click(screen.getByRole('button', { name: /Lock out/ }));
 
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(`${out} locked out for Q1 · 1 of 2.`));
-    expect(courtNames()).not.toContain(out);
+    await waitFor(() => expect(courtNames()).not.toContain(out));
     expect(bench().getByRole('button', { name: `${out}, on the bench, locked out` })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Q1 · 1 of 2, has locks' })).toBeInTheDocument();
     await waitFor(async () => expect((await savedGame(game.id)).locks).toHaveLength(1));

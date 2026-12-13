@@ -4,6 +4,26 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('./timerNotice', () => ({ postNotice: vi.fn(() => Promise.resolve(true)) }));
 vi.mock('./nowPlayingArt', () => ({ drawArt: (art: { stations: { drill: string }[] }) => Promise.resolve(`data:art/${art.stations[0]!.drill}`) }));
 
+/** Minimal in-memory Storage so this suite runs in Node without booting jsdom. */
+function makeStorage(): Storage {
+  const store = new Map<string, string>();
+  return {
+    get length() {
+      return store.size;
+    },
+    clear: () => store.clear(),
+    getItem: (k: string) => store.get(k) ?? null,
+    key: (i: number) => [...store.keys()][i] ?? null,
+    removeItem: (k: string) => {
+      store.delete(k);
+    },
+    setItem: (k: string, v: string) => {
+      store.set(k, String(v));
+    },
+  };
+}
+const memStorage = makeStorage();
+
 /** A stand-in for the <audio> element: plays at once, or refuses like an iPhone without a tap. */
 class FakeAudio extends EventTarget {
   static all: FakeAudio[] = [];
@@ -34,6 +54,7 @@ let urls = 0;
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
 beforeEach(async () => {
+  vi.stubGlobal('localStorage', memStorage);
   localStorage.clear();
   FakeAudio.all = [];
   FakeAudio.refuse = false;
@@ -281,14 +302,15 @@ describe('the timer track, to beep when locked (PR7c)', () => {
       const post = await notices();
       post.mockClear();
       const info = { title: 'Layups', artist: '', upNext: 'Last drill', album: '', elapsed: 0, length: 120 };
-      const start = Date.now();
+      const start = 1_700_000_000_000;
+      const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(start);
       sound.playTrack(plan, { ...info, art: { header: '', label: '', time: '', pace: { state: 'onTime' as const, minutes: 0 }, stations: [], note: '' } });
       await flush();
       // Progress before the mark: nothing yet.
-      vi.spyOn(Date, 'now').mockReturnValue(start + 59_000);
+      nowSpy.mockReturnValue(start + 59_000);
       element().dispatchEvent(new Event('timeupdate'));
       expect(post).not.toHaveBeenCalled();
-      vi.spyOn(Date, 'now').mockReturnValue(start + 60_100);
+      nowSpy.mockReturnValue(start + 60_100);
       element().dispatchEvent(new Event('timeupdate'));
       element().dispatchEvent(new Event('timeupdate'));
       expect(post).toHaveBeenCalledTimes(1);
