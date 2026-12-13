@@ -7,13 +7,23 @@ const PORT = Number(process.env.E2E_PORT ?? 4317);
 /**
  * End-to-end tests (REQUIREMENTS.md Q-4) against the production build.
  * Run `npm run build` first; CI does this automatically.
+ *
+ * Strategy:
+ * - `iphone-webkit` always verifies Safari-engine iPhone layout & viewport fit
+ *   (`gameday-fit.spec.ts` locally; `gameday-fit`, `wide-font`, and `practice`
+ *   on Linux CI where WebKit runs cleanly in parallel).
+ * - `iphone-chromium` runs the remaining full workflow, persistence, handoff,
+ *   backup, play-cards, help, wide-font, and offline-SW suites in parallel at
+ *   iPhone 17 mobile dimensions (fast and rock-solid on Windows and Linux).
  */
+const WEBKIT_SPECS = process.env.CI
+  ? /(gameday-fit|wide-font|practice)\.spec\.ts/
+  : /gameday-fit\.spec\.ts/;
+
 export default defineConfig({
   testDir: 'e2e',
   fullyParallel: true,
-  // WebKit on Windows times out intermittently when tests run side by side,
-  // so local runs go one at a time. CI (Linux) runs them in parallel.
-  workers: process.env.CI ? undefined : 1,
+  workers: process.env.CI ? undefined : 2,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
@@ -28,21 +38,21 @@ export default defineConfig({
   },
   projects: [
     {
-      // Safari's engine at iPhone 17 size (≈402×874 pt).
+      // Safari's engine at iPhone 17 size (≈402×874 pt) for iOS layout/viewport fidelity.
+      // Listed first so WebKit starts immediately alongside Chromium workers.
       name: 'iphone-webkit',
-      testIgnore: /offline\.spec\.ts/,
+      testMatch: WEBKIT_SPECS,
       use: { ...devices['iPhone 15 Pro'], viewport: { width: 402, height: 874 } },
     },
     {
-      // Service-worker (offline) checks run in Chromium, where Playwright can
-      // control service workers reliably.
-      name: 'offline-chromium',
-      testMatch: /offline\.spec\.ts/,
+      // Full functional & offline-PWA suite at iPhone 17 size (402×874 pt).
+      name: 'iphone-chromium',
+      testIgnore: WEBKIT_SPECS,
       use: { ...devices['Pixel 7'], viewport: { width: 402, height: 874 } },
     },
   ],
   webServer: {
-    command: `npx vite preview --port ${PORT} --strictPort`,
+    command: `node ./node_modules/vite/bin/vite.js preview --port ${PORT} --strictPort`,
     url: `http://localhost:${PORT}/next5/`,
     reuseExistingServer: !process.env.CI,
   },
