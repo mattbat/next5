@@ -73,7 +73,7 @@ jobs:
         run: echo "version=$(node scripts/release.mjs --released '${{ github.event.before }}')" >> "$GITHUB_OUTPUT"
 
   e2e:
-    name: End-to-end (WebKit, iPhone size)
+    name: End-to-end (iPhone WebKit + Chromium)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5

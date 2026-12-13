@@ -65,11 +65,8 @@ const DATA_TESTS = [
 ];
 /** Pure Node tests that use `vi.mock()` and run isolated without jsdom. */
 const NODE_ISOLATED_TESTS = ['src/practiceSound.test.ts'];
-/** DOM tests that use module-level `vi.mock()` and therefore run isolated. */
-const DOM_ISOLATED_TESTS = [
-  'src/components/components.test.tsx',
-  'src/screens/Beta.test.tsx',
-];
+/** DOM tests whose `vi.mock()` targets a module already loaded by other DOM tests. */
+const DOM_ISOLATED_TESTS = ['src/screens/Beta.test.tsx'];
 
 export default defineConfig({
   base,
@@ -151,7 +148,7 @@ export default defineConfig({
         extends: true,
         test: {
           name: 'dom',
-          environment: './src/test/jsdom-reuse-env.mjs',
+          environment: 'jsdom',
           isolate: false,
           setupFiles: ['src/test/setup.ts'],
           include: ['src/**/*.test.{ts,tsx}'],
@@ -162,7 +159,7 @@ export default defineConfig({
         extends: true,
         test: {
           name: 'dom-isolated',
-          environment: './src/test/jsdom-reuse-env.mjs',
+          environment: 'jsdom',
           isolate: true,
           setupFiles: ['src/test/setup.ts'],
           include: DOM_ISOLATED_TESTS,

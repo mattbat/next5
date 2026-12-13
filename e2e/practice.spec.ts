@@ -69,7 +69,7 @@ test('plans, runs and reviews a practice on a narrow phone', async ({ page }) =>
     const goal = await page.getByRole('listitem', { name: target }).boundingBox();
     await page.mouse.move(handle!.x + handle!.width / 2, handle!.y + handle!.height / 2);
     await page.mouse.down();
-    await page.mouse.move(handle!.x + 10, goal!.y + 10, { steps: 12 });
+    await page.mouse.move(handle!.x + 10, goal!.y + 10, { steps: 4 });
     await page.mouse.up();
   };
   // Middle block in the middle of the screen, so no handle is under the fixed footer.

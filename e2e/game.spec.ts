@@ -92,7 +92,10 @@ test('plans and runs a full game on an iPhone-sized screen', async ({ page }) =>
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Q1 · 2 of 2' })).toBeVisible();
 
-  for (let i = 0; i < 6; i++) await next.click();
+  for (const nextHeading of ['Q2 · 1 of 2', 'Q2 · 2 of 2', 'Q3 · 1 of 2', 'Q3 · 2 of 2', 'Q4 · 1 of 2', 'Q4 · 2 of 2']) {
+    await next.click();
+    await expect(page.getByRole('heading', { name: nextHeading })).toBeVisible();
+  }
   await expect(page.getByText('This is the final lineup.', { exact: false })).toBeVisible();
   await page.getByRole('button', { name: 'End game' }).click();
   await expect(page.getByRole('heading', { name: 'Final' })).toBeVisible();
@@ -172,7 +175,10 @@ test('handles an injury, re-plans, and goes to overtime', async ({ page }) => {
 
   // Play to the end, then add overtime.
   const next = page.getByRole('button', { name: 'Next' });
-  for (let i = 0; i < 7; i++) await next.click();
+  for (const nextHeading of ['Q1 · 2 of 2', 'Q2 · 1 of 2', 'Q2 · 2 of 2', 'Q3 · 1 of 2', 'Q3 · 2 of 2', 'Q4 · 1 of 2', 'Q4 · 2 of 2']) {
+    await next.click();
+    await expect(page.getByRole('heading', { name: nextHeading })).toBeVisible();
+  }
   await page.getByRole('button', { name: '+ OT' }).click();
   await expect(page.getByRole('heading', { name: 'Up next · OT1' })).toBeVisible();
   await next.click();

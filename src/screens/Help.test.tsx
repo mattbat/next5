@@ -255,33 +255,28 @@ describe('help guide', () => {
     expect(screen.getByRole('link', { name: 'Help and guide' })).toHaveAttribute('href', '#/help');
   });
 
-  it('renders every topic, with working links between topics and pictures for each theme', async () => {
+  it('renders every topic with valid links and existing screenshots in both themes', async () => {
     render(<App />);
     const ids = new Set(TOPICS.map((t) => t.id));
-    for (const [i, topic] of TOPICS.entries()) {
-      await goTo(paths.help(topic.id));
-      const page = screen.getByRole('article');
-      expect(within(page).getByRole('heading', { level: 1, name: topic.title })).toBeInTheDocument();
-      // Links inside a topic point at topics that exist.
-      for (const link of within(page).queryAllByRole('link')) {
-        const target = parseRoute(link.getAttribute('href') ?? '');
-        expect(target.name).toBe('help');
-        if (target.name === 'help') expect(ids.has(target.topic ?? '')).toBe(true);
-      }
-      const pager = screen.getByRole('navigation', { name: 'More help' });
-      if (i > 0) expect(within(pager).getByRole('link', { name: new RegExp(TOPICS[i - 1]!.title) })).toBeInTheDocument();
-      if (i < TOPICS.length - 1) expect(within(pager).getByRole('link', { name: new RegExp(TOPICS[i + 1]!.title) })).toBeInTheDocument();
-    }
-  });
-
-  it('uses only screenshots that exist, in both themes', async () => {
-    render(<App />);
     const used = new Set<string>();
     for (const theme of ['dark', 'light'] as const) {
       document.documentElement.dataset.theme = theme;
-      for (const topic of TOPICS) {
+      for (const [i, topic] of TOPICS.entries()) {
         await goTo(paths.help(topic.id));
-        for (const img of within(screen.getByRole('article')).queryAllByRole('img')) {
+        const page = screen.getByRole('article');
+        if (theme === 'dark') {
+          expect(within(page).getByRole('heading', { level: 1, name: topic.title })).toBeInTheDocument();
+          // Links inside a topic point at topics that exist.
+          for (const link of within(page).queryAllByRole('link')) {
+            const target = parseRoute(link.getAttribute('href') ?? '');
+            expect(target.name).toBe('help');
+            if (target.name === 'help') expect(ids.has(target.topic ?? '')).toBe(true);
+          }
+          const pager = screen.getByRole('navigation', { name: 'More help' });
+          if (i > 0) expect(within(pager).getByRole('link', { name: new RegExp(TOPICS[i - 1]!.title) })).toBeInTheDocument();
+          if (i < TOPICS.length - 1) expect(within(pager).getByRole('link', { name: new RegExp(TOPICS[i + 1]!.title) })).toBeInTheDocument();
+        }
+        for (const img of within(page).queryAllByRole('img')) {
           const src = img.getAttribute('src')!;
           expect(src).toMatch(new RegExp(`-${theme}\\.webp$`));
           used.add(src);

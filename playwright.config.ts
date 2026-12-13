@@ -38,17 +38,20 @@ export default defineConfig({
   },
   projects: [
     {
-      // Safari's engine at iPhone 17 size (≈402×874 pt) for iOS layout/viewport fidelity.
-      // Listed first so WebKit starts immediately alongside Chromium workers.
-      name: 'iphone-webkit',
-      testMatch: WEBKIT_SPECS,
-      use: { ...devices['iPhone 15 Pro'], viewport: { width: 402, height: 874 } },
-    },
-    {
       // Full functional & offline-PWA suite at iPhone 17 size (402×874 pt).
       name: 'iphone-chromium',
       testIgnore: WEBKIT_SPECS,
       use: { ...devices['Pixel 7'], viewport: { width: 402, height: 874 } },
+    },
+    {
+      // Safari's engine at iPhone 17 size (≈402×874 pt) for iOS layout/viewport fidelity.
+      // On Windows, runs right after Chromium finishes so Windows WebKit never
+      // stalls under CPU contention from another browser process. On Linux CI,
+      // both engines run in parallel.
+      name: 'iphone-webkit',
+      testMatch: WEBKIT_SPECS,
+      ...(process.platform === 'win32' && !process.env.CI ? { dependencies: ['iphone-chromium'] } : {}),
+      use: { ...devices['iPhone 15 Pro'], viewport: { width: 402, height: 874 } },
     },
   ],
   webServer: {
