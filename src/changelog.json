@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.10.2",
+    "date": "2026-12-13",
+    "improved": [
+      "Faster lineup generation and smoother practice timer audio with lower memory use on your phone."
+    ]
+  },
+  {
     "version": "0.10.1",
     "date": "2026-12-12",
     "improved": [
