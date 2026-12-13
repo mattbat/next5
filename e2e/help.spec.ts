@@ -52,13 +52,16 @@ test('the guide opens from the Teams screen and every topic reads well on a phon
   await expectNoHorizontalScroll(page);
 
   await page.getByRole('link', { name: /Quick start/ }).first().click();
+  const title = page.getByRole('article').getByRole('heading', { level: 1 });
   for (;;) {
-    await expect(page.getByRole('article')).toBeVisible();
+    await expect(title).toBeVisible();
     await expectNoHorizontalScroll(page);
     await expectImagesLoaded(page);
     const next = page.getByRole('navigation', { name: 'More help' }).getByRole('link', { name: /Next/ });
     if ((await next.count()) === 0) break;
+    const current = (await title.textContent()) ?? '';
     await next.click();
+    await expect(title).not.toHaveText(current);
   }
   await expect(page.getByRole('heading', { name: 'Questions and troubleshooting' })).toBeVisible();
 
