@@ -34,7 +34,7 @@ const rulesArb: fc.Arbitrary<RuleSettings> = fc.record({
 const RUNS = 150;
 
 describe('generatePlan — properties', { timeout: 60_000 }, () => {
-  it('always returns valid lineups, and covers positions whenever it returns a plan (H1)', () => {
+  it('always returns valid lineups, covers positions (H1), and only assigns positions a player can play', () => {
     fc.assert(
       fc.property(rosterArb, requirementArb, rulesArb, fc.integer({ min: 1, max: 12 }), fc.integer(), (players, requirement, rules, segmentCount, seed) => {
         const result = generatePlan({ players, requirement, rules, segmentCount, seed });
@@ -45,11 +45,19 @@ describe('generatePlan — properties', { timeout: 60_000 }, () => {
           return;
         }
         expect(result.plan).toHaveLength(segmentCount);
-        const ids = new Set(players.map((p) => p.id));
+        const byId = new Map(players.map((p) => [p.id, p]));
         for (const lineup of result.plan) {
           expect(lineup).toHaveLength(5);
           expect(new Set(lineup.map((s) => s.playerId)).size).toBe(5);
-          expect(lineup.every((s) => ids.has(s.playerId))).toBe(true);
+          for (const slot of lineup) {
+            const player = byId.get(slot.playerId);
+            expect(player).toBeDefined();
+            if (slot.positionId === null) expect(Object.keys(player!.skills)).toHaveLength(0);
+            else {
+              expect(POSITIONS).toContain(slot.positionId);
+              expect(player!.skills[slot.positionId]).toBeDefined();
+            }
+          }
           if (rules.positionCoverage) expect(lineupCovers(lineup, players, requirement)).toBe(true);
         }
       }),
@@ -159,24 +167,6 @@ describe('generatePlan — properties', { timeout: 60_000 }, () => {
           });
         },
       ),
-      { numRuns: RUNS },
-    );
-  });
-
-  it('only shows positions a player can actually play', () => {
-    fc.assert(
-      fc.property(rosterArb, rulesArb, (players, rules) => {
-        const result = generatePlan({ players, requirement: { G: 1 }, rules, segmentCount: 4 });
-        if (!result.ok) return;
-        const byId = new Map(players.map((p) => [p.id, p]));
-        for (const lineup of result.plan) {
-          for (const slot of lineup) {
-            if (slot.positionId === null) expect(Object.keys(byId.get(slot.playerId)!.skills)).toHaveLength(0);
-            else expect(POSITIONS).toContain(slot.positionId);
-            if (slot.positionId !== null) expect(byId.get(slot.playerId)!.skills[slot.positionId]).toBeDefined();
-          }
-        }
-      }),
       { numRuns: RUNS },
     );
   });

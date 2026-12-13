@@ -2,7 +2,7 @@
  * Integration tests for the screens, run against an in-memory IndexedDB.
  * They walk the main workflow the way the coach would.
  */
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
@@ -31,6 +31,10 @@ async function goTo(hash: string) {
     window.location.hash = hash;
     window.dispatchEvent(new HashChangeEvent('hashchange'));
   });
+}
+
+function fill(input: HTMLElement, value: string) {
+  fireEvent.change(input, { target: { value } });
 }
 
 describe('router', () => {
@@ -142,7 +146,7 @@ describe('teams', () => {
   it('adds a team and opens it', async () => {
     const user = userEvent.setup();
     render(<App />);
-    await user.type(await screen.findByLabelText('New team name'), '8U Thunder');
+    fill(await screen.findByLabelText('New team name'), '8U Thunder');
     await user.click(screen.getByRole('button', { name: 'Add' }));
     await goTo(window.location.hash);
     expect(await screen.findByRole('heading', { name: '8U Thunder' })).toBeInTheDocument();
@@ -159,8 +163,8 @@ describe('roster', () => {
     await user.click(await screen.findByRole('radio', { name: /^Roster/ }));
     await user.click(await screen.findByRole('button', { name: '+ Add' }));
     const sheet = screen.getByRole('dialog', { name: 'New player' });
-    await user.type(within(sheet).getByPlaceholderText('First name'), 'Maya');
-    await user.type(within(sheet).getByLabelText('#'), '7');
+    fill(within(sheet).getByPlaceholderText('First name'), 'Maya');
+    fill(within(sheet).getByLabelText('#'), '7');
     const guard = within(sheet).getByRole('radiogroup', { name: 'Guard skill' });
     await user.click(within(guard).getByRole('radio', { name: 'Go-To' }));
     await user.click(within(sheet).getByRole('button', { name: 'Add player' }));
@@ -177,9 +181,10 @@ describe('roster', () => {
     await user.click(await screen.findByRole('radio', { name: /^Roster/ }));
     await user.click(await screen.findByRole('button', { name: '+ Add' }));
     const sheet = screen.getByRole('dialog', { name: 'New player' });
-    await user.type(within(sheet).getByPlaceholderText('First name'), 'avery ');
+    const nameInput = within(sheet).getByPlaceholderText('First name');
+    fill(nameInput, 'avery ');
     expect(within(sheet).getByText(/Another player is already called avery/)).toBeInTheDocument();
-    await user.type(within(sheet).getByPlaceholderText('First name'), 'B.');
+    fill(nameInput, 'avery B.');
     expect(within(sheet).queryByText(/Another player is already called/)).not.toBeInTheDocument();
   });
 
@@ -242,9 +247,8 @@ describe('team settings', () => {
     render(<App />);
     await user.click(await screen.findByRole('radio', { name: 'Settings' }));
     const name = screen.getByDisplayValue('Demo Hoopers');
-    await user.clear(name);
-    await user.type(name, 'Rockets');
-    await user.tab();
+    fill(name, 'Rockets');
+    fireEvent.blur(name);
     await waitFor(async () => expect((await db.teams.get(team.id))?.name).toBe('Rockets'));
     await user.click(screen.getByRole('button', { name: 'Delete team' }));
     await waitFor(async () => expect(await db.teams.count()).toBe(0));
@@ -263,7 +267,7 @@ describe('game workflow', () => {
     await user.click(screen.getByRole('button', { name: '+ New game' }));
     await goTo(window.location.hash);
 
-    await user.type(await screen.findByLabelText('Opponent'), 'Rockets');
+    fill(await screen.findByLabelText('Opponent'), 'Rockets');
     await user.click(screen.getByLabelText('Kai attending'));
     await user.click(screen.getByRole('button', { name: 'More segments per period' }));
     expect(await screen.findByText('12 lineups in this game.')).toBeInTheDocument();
@@ -375,8 +379,9 @@ describe('game workflow', () => {
     // Attendance, format and rules can't change once the game has started, so they're not shown.
     expect(screen.queryByRole('heading', { name: /^Attending/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Rules for this game' })).not.toBeInTheDocument();
-    await user.type(screen.getByLabelText('Opponent'), 'Comets');
-    await user.tab();
+    const opponent = screen.getByLabelText('Opponent');
+    fill(opponent, 'Comets');
+    fireEvent.blur(opponent);
     await waitFor(async () => expect((await db.games.get(created.id))!.opponent).toBe('Comets'));
     await user.click(screen.getByRole('button', { name: 'Delete game' }));
     expect(confirm).toHaveBeenCalledWith(expect.stringContaining('everything played'));

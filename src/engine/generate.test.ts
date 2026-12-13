@@ -54,10 +54,12 @@ describe('generatePlan — R1 equal playing time and R2 bench limit', () => {
   it.each([6, 7, 8, 9, 10, 11, 12, 13, 14, 15])('%i players, 8 segments: within 1 and no long bench stretch', (n) => {
     const players = makePlayers(n);
     const result = generatePlan(baseInput({ players }));
-    expect(result.ok && result.warnings).toEqual([]);
-    const counts = Object.values(playedCounts(plan(baseInput({ players })), players));
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.warnings).toEqual([]);
+    const counts = Object.values(playedCounts(result.plan, players));
     expect(Math.max(...counts) - Math.min(...counts)).toBeLessThanOrEqual(1);
-    const benches = Object.values(longestBench(plan(baseInput({ players })), players));
+    const benches = Object.values(longestBench(result.plan, players));
     expect(Math.max(...benches)).toBeLessThanOrEqual(benchLimit(n));
   });
 

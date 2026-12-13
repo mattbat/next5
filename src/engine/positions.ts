@@ -18,13 +18,17 @@ export function requiredSlots(requirement: PositionRequirement): PositionId[] {
  * Returns slot index -> player index, or null when no assignment exists.
  */
 function matchSlots(players: EnginePlayer[], slots: PositionId[]): number[] | null {
-  const slotOwner: number[] = new Array(slots.length).fill(-1);
+  const nSlots = slots.length;
+  const slotOwner = new Array<number>(nSlots).fill(-1);
+  let seenMask = 0;
 
-  const tryPlayer = (p: number, seen: boolean[]): boolean => {
-    for (let s = 0; s < slots.length; s++) {
-      if (seen[s] || players[p]!.skills[slots[s]!] === undefined) continue;
-      seen[s] = true;
-      if (slotOwner[s] === -1 || tryPlayer(slotOwner[s]!, seen)) {
+  const tryPlayer = (p: number): boolean => {
+    const skills = players[p]!.skills;
+    for (let s = 0; s < nSlots; s++) {
+      const bit = 1 << s;
+      if ((seenMask & bit) !== 0 || skills[slots[s]!] === undefined) continue;
+      seenMask |= bit;
+      if (slotOwner[s] === -1 || tryPlayer(slotOwner[s]!)) {
         slotOwner[s] = p;
         return true;
       }
@@ -33,29 +37,25 @@ function matchSlots(players: EnginePlayer[], slots: PositionId[]): number[] | nu
   };
 
   let matched = 0;
-  for (let p = 0; p < players.length && matched < slots.length; p++) {
-    if (tryPlayer(p, new Array(slots.length).fill(false))) matched++;
+  for (let p = 0; p < players.length && matched < nSlots; p++) {
+    seenMask = 0;
+    if (tryPlayer(p)) matched++;
   }
-  return matched === slots.length ? slotOwner : null;
+  return matched === nSlots ? slotOwner : null;
 }
 
 /** True when these players can cover every required slot with distinct players. */
 export function canCover(players: EnginePlayer[], slots: PositionId[]): boolean {
   if (slots.length === 0) return true;
   if (players.length < slots.length) return false;
+  if (slots.length === 1) {
+    const pos = slots[0]!;
+    for (let i = 0; i < players.length; i++) {
+      if (players[i]!.skills[pos] !== undefined) return true;
+    }
+    return false;
+  }
   return matchSlots(players, slots) !== null;
-}
-
-function* subsets<T>(items: T[], k: number, start = 0, picked: T[] = []): Generator<T[]> {
-  if (picked.length === k) {
-    yield picked;
-    return;
-  }
-  for (let i = start; i <= items.length - (k - picked.length); i++) {
-    picked.push(items[i]!);
-    yield* subsets(items, k, i + 1, picked);
-    picked.pop();
-  }
 }
 
 /**
@@ -68,10 +68,21 @@ export function canCoverWith(forced: EnginePlayer[], others: EnginePlayer[], slo
   const free = COURT_SIZE - forced.length;
   if (free < 0 || others.length < free) return false;
   if (forced.length === 0) return canCover(others, slots);
-  for (const fill of subsets(others, free)) {
-    if (canCover([...forced, ...fill], slots)) return true;
-  }
-  return false;
+  if (free === 0) return canCover(forced, slots);
+
+  const combo: EnginePlayer[] = new Array(COURT_SIZE);
+  for (let i = 0; i < forced.length; i++) combo[i] = forced[i]!;
+
+  const pick = (start: number, depth: number): boolean => {
+    if (depth === free) return canCover(combo, slots);
+    const limit = others.length - (free - depth);
+    for (let i = start; i <= limit; i++) {
+      combo[forced.length + depth] = others[i]!;
+      if (pick(i + 1, depth + 1)) return true;
+    }
+    return false;
+  };
+  return pick(0, 0);
 }
 
 /** Positions that locks make impossible to cover, for error messages. */
@@ -101,13 +112,51 @@ export function missingPositions(players: EnginePlayer[], requirement: PositionR
 function bestPosition(player: EnginePlayer): PositionId | null {
   let best: PositionId | null = null;
   let bestSkill = 0;
-  for (const [positionId, skill] of Object.entries(player.skills)) {
-    if ((skill ?? 0) > bestSkill) {
+  const skills = player.skills;
+  for (const positionId in skills) {
+    const skill = skills[positionId];
+    if (skill !== undefined && skill > bestSkill) {
       best = positionId;
-      bestSkill = skill ?? 0;
+      bestSkill = skill;
     }
   }
   return best;
+}
+
+/**
+ * Finds the best-scoring slot assignment for a 5-player lineup and writes each
+ * player's assigned position into `out` (returns false if slots can't be covered).
+ */
+function findBestAssignment(players: EnginePlayer[], slots: PositionId[], out: (PositionId | null)[]): boolean {
+  const nPlayers = players.length;
+  const nSlots = slots.length;
+  let bestScore = -1;
+  const assignment: (PositionId | null)[] = new Array(nPlayers).fill(null);
+  const used = new Uint8Array(nPlayers);
+
+  // Slots are at most 5 and players exactly 5, so exhaustive search is cheap.
+  const search = (s: number, score: number) => {
+    // Upper bound pruning: remaining slots can add at most 3 skill each.
+    if (score + (nSlots - s) * 3 <= bestScore) return;
+    if (s === nSlots) {
+      bestScore = score;
+      for (let i = 0; i < nPlayers; i++) out[i] = assignment[i]!;
+      return;
+    }
+    const pos = slots[s]!;
+    for (let p = 0; p < nPlayers; p++) {
+      if (used[p]) continue;
+      const skill: SkillLevel | undefined = players[p]!.skills[pos];
+      if (skill === undefined) continue;
+      used[p] = 1;
+      assignment[p] = pos;
+      search(s + 1, score + skill);
+      used[p] = 0;
+      assignment[p] = null;
+    }
+  };
+  search(0, 0);
+  return bestScore >= 0;
 }
 
 /**
@@ -116,36 +165,46 @@ function bestPosition(player: EnginePlayer): PositionId | null {
  * gets their best position. Returns null if the requirement can't be met.
  */
 export function assignPositions(players: EnginePlayer[], slots: PositionId[]): Lineup | null {
-  let bestScore = -1;
-  let bestAssignment: (PositionId | null)[] | null = null;
-  const assignment: (PositionId | null)[] = new Array(players.length).fill(null);
-  const used: boolean[] = new Array(players.length).fill(false);
-
-  // Slots are at most 5 and players exactly 5, so exhaustive search is cheap.
-  const search = (s: number, score: number) => {
-    if (s === slots.length) {
-      if (score > bestScore) {
-        bestScore = score;
-        bestAssignment = [...assignment];
-      }
-      return;
-    }
-    for (let p = 0; p < players.length; p++) {
-      const skill: SkillLevel | undefined = players[p]!.skills[slots[s]!];
-      if (used[p] || skill === undefined) continue;
-      used[p] = true;
-      assignment[p] = slots[s]!;
-      search(s + 1, score + skill);
-      used[p] = false;
-      assignment[p] = null;
-    }
-  };
-  search(0, 0);
-
-  const chosen = bestAssignment as (PositionId | null)[] | null;
-  if (chosen === null) return null;
+  if (slots.length === 0) {
+    return players.map((player) => ({ playerId: player.id, positionId: bestPosition(player) }));
+  }
+  const chosen: (PositionId | null)[] = new Array(players.length).fill(null);
+  if (!findBestAssignment(players, slots, chosen)) return null;
   return players.map((player, i) => ({
     playerId: player.id,
     positionId: chosen[i] ?? bestPosition(player),
   }));
+}
+
+/**
+ * Fast R3 skill-stack penalty for a candidate 5-player combination without
+ * allocating a full Lineup array. Returns -1 when required slots can't be covered.
+ */
+export function comboSkillPenalty(players: EnginePlayer[], slots: PositionId[]): number {
+  const n = players.length;
+  let chosen: (PositionId | null)[] | null = null;
+  if (slots.length > 0) {
+    chosen = new Array<PositionId | null>(n).fill(null);
+    if (!findBestAssignment(players, slots, chosen)) return -1;
+  }
+  let rising = 0;
+  let goTo = 0;
+  for (let i = 0; i < n; i++) {
+    const p = players[i]!;
+    const pos = chosen ? chosen[i] ?? bestPosition(p) : bestPosition(p);
+    let skill: number;
+    if (pos !== null && p.skills[pos] !== undefined) {
+      skill = p.skills[pos]!;
+    } else {
+      let top = 0;
+      for (const k in p.skills) {
+        const v = p.skills[k];
+        if (v !== undefined && v > top) top = v;
+      }
+      skill = top === 0 ? 2 : top;
+    }
+    if (skill === 1) rising++;
+    else if (skill === 3) goTo++;
+  }
+  return Math.max(0, rising - 1) + Math.max(0, goTo - 2);
 }

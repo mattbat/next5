@@ -147,7 +147,7 @@ describe('locks (G6) and auto-fill (G7)', () => {
     await user.click(screen.getByRole('button', { name: /Lock out/ }));
 
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(`${out} locked out for Q1 · 1 of 2.`));
-    expect(courtNames()).not.toContain(out);
+    await waitFor(() => expect(courtNames()).not.toContain(out));
     expect(bench().getByRole('button', { name: `${out}, on the bench, locked out` })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Q1 · 1 of 2, has locks' })).toBeInTheDocument();
     await waitFor(async () => expect((await savedGame(game.id)).locks).toHaveLength(1));
