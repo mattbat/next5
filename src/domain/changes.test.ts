@@ -19,6 +19,7 @@ import {
 } from './changes';
 import { gameStats } from './stats';
 import { nextSegment, planGame, startGame, toEnginePlayers, undoLabel, undoLast, undoSegment, withUndo } from './game';
+import { segmentPlayCardKey } from './playCards';
 
 const team: Team = {
   id: 't',
@@ -402,6 +403,47 @@ describe('Undo for game-day changes (C2)', () => {
     // Nothing more to take back except the Next before it.
     expect(undoLabel(undone)).toBe('Next');
     expect(undoLast(undone)).toEqual(undoSegment(undone));
+  });
+
+  it('transfers court spot on swapNow/swapNext, keeps formations on replan, and restores playCards on Undo', () => {
+    const base = liveGame();
+    const outNow = base.plan[0]!.find((s) => s.positionId === 'F')!.playerId;
+    const inNow = benchFor(base, 0).find((id) => roster.find((p) => p.id === id)!.skills.F)!;
+    const outNext = base.plan[1]!.find((s) => s.positionId === 'F')!.playerId;
+    const inNext = benchFor(base, 1).find((id) => roster.find((p) => p.id === id)!.skills.F)!;
+
+    const withCards: Game = {
+      ...base,
+      playCards: {
+        [segmentPlayCardKey(0)]: {
+          offense: { formation: '1-2-2', positions: { [outNow]: { x: 24, y: 48 } } },
+        },
+        [segmentPlayCardKey(1)]: {
+          defense: { formation: '3-2', positions: { [outNext]: { x: 64, y: 52 } } },
+        },
+        [segmentPlayCardKey(3)]: {
+          defense: { formation: 'box-1', positions: { [base.plan[3]![0]!.playerId]: { x: 50, y: 62 } } },
+        },
+      },
+    };
+
+    // swapNow transfers outNow's spot to inNow and Undo restores original playCards.
+    const swappedNow = withUndo(withCards, unwrap(swapNow(withCards, team, roster, outNow, inNow)).game, 'Sub out now');
+    expect(swappedNow.playCards?.[segmentPlayCardKey(0)]?.offense?.positions[inNow]).toEqual({ x: 24, y: 48 });
+    expect(swappedNow.playCards?.[segmentPlayCardKey(0)]?.offense?.positions[outNow]).toBeUndefined();
+    expect(undoLast(swappedNow).playCards).toEqual(withCards.playCards);
+
+    // swapNext transfers outNext's spot to inNext without touching segment 0.
+    const swappedNext = unwrap(swapNext(withCards, team, roster, outNext, inNext)).game;
+    expect(swappedNext.playCards?.[segmentPlayCardKey(1)]?.defense?.positions[inNext]).toEqual({ x: 64, y: 52 });
+    expect(swappedNext.playCards?.[segmentPlayCardKey(0)]).toEqual(withCards.playCards?.[segmentPlayCardKey(0)]);
+
+    // replan keeps segment 0 verbatim and preserves segment 3's chosen defense formation.
+    const outPlayer = base.plan[3]![0]!.playerId;
+    const marked = setStatus(withCards, outPlayer, { kind: 'out' });
+    const replanned = unwrap(replan(marked, team, roster)).game;
+    expect(replanned.playCards?.[segmentPlayCardKey(0)]).toEqual(withCards.playCards?.[segmentPlayCardKey(0)]);
+    expect(replanned.playCards?.[segmentPlayCardKey(3)]?.defense?.formation).toBe('box-1');
   });
 
   it('takes back a status change and its re-plan one at a time', () => {

@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 test.describe('Play cards on iPhone', () => {
   test.use({ viewport: { width: 402, height: 874 } });
 
-  test('opens play cards from Plan and Game Day, switches formations, animates stack, and persists per unique lineup', async ({
+  test('opens play cards from Plan and Game Day, switches formations, animates stack, and persists per segment', async ({
     page,
   }) => {
     await page.goto('./');
@@ -88,7 +88,7 @@ test.describe('Play cards on iPhone', () => {
     await dialog.getByRole('button', { name: 'Done' }).last().click();
     await expect(dialog).toBeHidden();
 
-    // Start game and verify the exact same Q1 · 1 of 2 lineup still has Box & 1 and Left lane saved!
+    // Start game and verify Q1 · 1 of 2 still has Box & 1 and Left lane saved on segment 0!
     await page.getByRole('button', { name: 'Start game' }).click();
     await expect(page.getByRole('heading', { name: 'Q1 · 1 of 2' })).toBeVisible();
     await page.getByRole('button', { name: 'Play cards for Q1 · 1 of 2' }).click();
@@ -106,6 +106,47 @@ test.describe('Play cards on iPhone', () => {
     await expect(dialog.getByText('Q1 · 2 of 2')).toBeVisible();
     await dialog.getByRole('button', { name: 'Done' }).first().click();
     await expect(dialog).toBeHidden();
+  });
+
+  test('keeps play cards independent across segments even when the exact same five players play both', async ({
+    page,
+  }) => {
+    await page.goto('./');
+    await page.getByRole('button', { name: 'Load demo team' }).click();
+    await page.getByRole('radio', { name: 'Games' }).click();
+    await page.getByRole('button', { name: '+ New game' }).click();
+    // Leave only 5 players attending (Avery, Blake, Casey, Devon, Logan) so every segment has the exact same five players.
+    for (const player of ['Emery', 'Finley', 'Harper', 'Jordan', 'Kai']) {
+      await page.locator('label', { hasText: player }).click();
+    }
+    await expect(page.getByRole('heading', { name: 'Attending (5)' })).toBeVisible();
+    await page.getByRole('button', { name: 'Generate plan' }).click();
+
+    // Edit Q1 · 1 of 2 to Box & 1 defense.
+    await page.getByRole('button', { name: 'Play cards' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('tab', { name: 'Defense' }).click();
+    await dialog.getByRole('radio', { name: 'Box & 1' }).click();
+    await expect(dialog.getByRole('radio', { name: 'Box & 1' })).toBeChecked();
+    await dialog.getByRole('button', { name: 'Done' }).first().click();
+    await expect(dialog).toBeHidden();
+
+    // Advance to Q1 · 2 of 2 (identical five players): should still default to 2-3 Zone and save 3-2 Zone independently.
+    await page.getByRole('button', { name: 'Next segment' }).click();
+    await expect(page.getByRole('heading', { name: 'Q1 · 2 of 2' })).toBeVisible();
+    await page.getByRole('button', { name: 'Play cards' }).click();
+    await dialog.getByRole('tab', { name: 'Defense' }).click();
+    await expect(dialog.getByRole('radio', { name: '2-3 Zone' })).toBeChecked();
+    await dialog.getByRole('radio', { name: '3-2 Zone' }).click();
+    await expect(dialog.getByRole('radio', { name: '3-2 Zone' })).toBeChecked();
+    await dialog.getByRole('button', { name: 'Done' }).first().click();
+
+    // Return to Q1 · 1 of 2: Box & 1 is untouched.
+    await page.getByRole('button', { name: 'Previous segment' }).click();
+    await page.getByRole('button', { name: 'Play cards' }).click();
+    await dialog.getByRole('tab', { name: 'Defense' }).click();
+    await expect(dialog.getByRole('radio', { name: 'Box & 1' })).toBeChecked();
+    await dialog.getByRole('button', { name: 'Done' }).first().click();
   });
 
   test('opens shared practice play cards from live drills, adapts generic circles, picks players, and carries across drills', async ({

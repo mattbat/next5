@@ -76,7 +76,7 @@ interface PlayCardsModalProps {
 }
 
 /**
- * Fullscreen play-card deck for a unique 5-player lineup:
+ * Fullscreen play-card deck for a segment lineup (or practice):
  * Offense → Defense → Inbounding Stack. Swipe left/right to step through cards;
  * swiping past the last card returns to the lineup screen.
  */

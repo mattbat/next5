@@ -407,7 +407,7 @@ export const TOPICS: Topic[] = [
     body: (
       <>
         <p>
-          Every five-player lineup has its own three-card half-court playbook — <b>Offense</b>, <b>Defense</b> and{' '}
+          Every segment in a game plan has its own three-card half-court playbook — <b>Offense</b>, <b>Defense</b> and{' '}
           <b>Inbounding Stack</b> — so you can show players exactly where to go in a huddle, before a game or during
           practice. Tap <b>Play cards</b> on the Plan screen, on either card of the Game Day screen (<b>On court</b> or{' '}
           <b>Up next</b>), or on any drill while running practice.
@@ -448,12 +448,16 @@ export const TOPICS: Topic[] = [
           </li>
         </ul>
         <Shot name="playcards-stack" caption="Inbounding Stack with Arrows: On, lane/sideline choices and step controls." />
-        <h2>Saved per lineup and printable</h2>
+        <h2>Saved per segment and printable</h2>
         <p>
-          Your formation choices and custom player placements save automatically for each unique five-player lineup, so if
-          the same five play again later in the game — or when you share the game with an assistant — your cards come
-          with them. Tap <b>Game overview (PDF)</b> on the Plan <b>Grid</b> or in <b>Share game</b> to print an 8.5 × 11
-          sheet with every segment’s lineup and play cards (Half 1 on top, Half 2 on bottom, with your saved edits).
+          Your formation choices and custom player placements save automatically for each segment on its own — so even
+          if the same five players take the court again in a later quarter, you can put them in completely different
+          spots without overwriting the earlier segment. If you swap one player in a segment, the incoming player steps
+          right into the outgoing player’s spot; if you shuffle or re-plan a segment with a new group, your chosen
+          formations stay while the new players reset to clean spacing. Everything carries over when you share the game
+          with an assistant. Tap <b>Game overview (PDF)</b> on the Plan <b>Grid</b> or in <b>Share game</b> to print an
+          8.5 × 11 sheet with every segment’s lineup and play cards (Half 1 on top, Half 2 on bottom, with your saved
+          edits).
         </p>
         <h2>Play cards at practice</h2>
         <p>

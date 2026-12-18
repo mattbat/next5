@@ -5,7 +5,7 @@ import { changedSinceSent, getGame, saveGame, sharedAway, updateGame, updateGame
 import { shareFile, shareText } from '../data/share';
 import type { Game, Player, Team } from '../data/types';
 import { benchFor } from '../domain/changes';
-import { lineupKey } from '../domain/playCards';
+import { reconcileGamePlayCards, segmentPlayCardKey } from '../domain/playCards';
 import { displayPlayerName, shortPlayerName } from '../domain/playerName';
 import { planText } from '../domain/planText';
 import { describeError, describeWarning, planGame, segmentLabel, sortLineup, startGame } from '../domain/game';
@@ -49,13 +49,14 @@ export function PlanScreen({ gameId }: { gameId: string }) {
 }
 
 /** The parts of a game a plan edit changes, kept so it can be undone. */
-type Snapshot = Pick<Game, 'plan' | 'warnings' | 'locks' | 'seed'>;
+type Snapshot = Pick<Game, 'plan' | 'warnings' | 'locks' | 'seed' | 'playCards'>;
 
 const snapshot = (game: Game): Snapshot => ({
   plan: game.plan,
   warnings: game.warnings,
   locks: game.locks,
   seed: game.seed,
+  playCards: game.playCards,
 });
 
 /** What the last edit did, shown under the segment until the next one. */
@@ -191,7 +192,8 @@ function Plan({ game, team, roster, byId }: { game: Game; team: Team; roster: Pl
       return;
     }
     setError(null);
-    await updateGame(game.id, { plan: outcome.plan, warnings: outcome.warnings, seed });
+    const playCards = reconcileGamePlayCards(before.playCards, before.plan, outcome.plan);
+    await updateGame(game.id, { plan: outcome.plan, warnings: outcome.warnings, seed, playCards });
     setNotice({ text: 'New plan made. Locks were kept.', warnings: [], undo: snapshot(before) });
   };
 
@@ -622,9 +624,9 @@ function Plan({ game, team, roster, byId }: { game: Game; team: Team; roster: Pl
           byId={byId}
           positions={team.positions}
           segmentTitle={label.text}
-          saved={game.playCards?.[lineupKey(lineup)]}
+          saved={game.playCards?.[segmentPlayCardKey(at)]}
           readOnly={shared}
-          onSave={(updater) => void updateGamePlayCards(game.id, lineupKey(lineup), updater)}
+          onSave={(updater) => void updateGamePlayCards(game.id, segmentPlayCardKey(at), updater)}
           onClose={close}
         />
       )}

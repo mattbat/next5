@@ -176,6 +176,7 @@ const snapshotOf = (game: Game): ChangeSnapshot => ({
   locks: game.locks,
   events: game.events,
   warnings: game.warnings,
+  ...(game.playCards !== undefined ? { playCards: game.playCards } : {}),
 });
 
 /**
@@ -192,7 +193,11 @@ export function withUndo(before: Game, after: Game, label: string): Game {
  * change if there was one since Next, otherwise the last Next.
  */
 export function undoLast(game: Game): Game {
-  if (game.status === 'live' && game.lastChange) return { ...withoutLastChange(game), ...game.lastChange.before };
+  if (game.status === 'live' && game.lastChange) {
+    const next = { ...withoutLastChange(game), ...game.lastChange.before };
+    if (game.lastChange.before.playCards === undefined) delete next.playCards;
+    return next;
+  }
   return undoSegment(game);
 }
 

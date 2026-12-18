@@ -1,5 +1,5 @@
 import { slug } from './backup';
-import { upgradeGameV2, upgradeGameV3 } from './db';
+import { upgradeGameV2, upgradeGameV3, upgradeGameV5 } from './db';
 import type { Game, Handoff, Player, Team } from './types';
 import { isValidGame, isValidPlayer, isValidTeam } from './validate';
 
@@ -91,6 +91,7 @@ export function parseHandoff(text: string): ParseHandoffResult {
   if (!isValidTeam(team) || !(players as unknown[]).every(isValidPlayer) || !isValidGame(copy)) {
     return { ok: false, message: 'This game is damaged and can’t be opened. Ask for it to be sent again.' };
   }
+  upgradeGameV5(copy);
   return {
     ok: true,
     handoff: {

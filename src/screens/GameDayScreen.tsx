@@ -5,7 +5,7 @@ import { slug } from '../data/backup';
 import { saveGame, sharedAway, updateGamePlayCards } from '../data/repo';
 import { shareCsv } from '../data/share';
 import type { Game, GameEvent, Player, Team } from '../data/types';
-import { lineupKey } from '../domain/playCards';
+import { segmentPlayCardKey } from '../domain/playCards';
 import { displayPlayerName, shortPlayerName } from '../domain/playerName';
 import {
   addSegments,
@@ -557,8 +557,8 @@ function Live({
           byId={byId}
           positions={team.positions}
           segmentTitle={playCardsTitle}
-          saved={game.playCards?.[lineupKey(playCardsLineup)]}
-          onSave={(updater) => void updateGamePlayCards(game.id, lineupKey(playCardsLineup), updater)}
+          saved={game.playCards?.[segmentPlayCardKey(sheet.segment)]}
+          onSave={(updater) => void updateGamePlayCards(game.id, segmentPlayCardKey(sheet.segment), updater)}
           onClose={close}
         />
       )}

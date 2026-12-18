@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import Dexie from 'dexie';
-import { db, Next5Db } from './db';
+import { db, Next5Db, upgradeGameV5 } from './db';
+import { lineupKey, segmentPlayCardKey } from '../domain/playCards';
 import {
   addPlayer,
   createDemoTeam,
@@ -124,6 +125,32 @@ describe('repo', () => {
     expect(saved?.locks).toEqual([{ segment: 1, playerId: b.id, kind: 'out' }]);
   });
 
+  it('keeps saved play-card formations and clears dragged positions when attendance clears the plan', async () => {
+    const team = await createTeam('Lions');
+    const a = await addPlayer(team.id, { name: 'Ava', number: '1', skills: { G: 2 } });
+    const b = await addPlayer(team.id, { name: 'Bea', number: '2', skills: { G: 2 } });
+    const game = await createGame(team);
+    await saveGame({
+      ...game,
+      plan: [[{ playerId: a.id, positionId: 'G' }, { playerId: b.id, positionId: 'G' }]],
+      playCards: {
+        [segmentPlayCardKey(0)]: {
+          offense: { formation: '1-2-2', positions: { [a.id]: { x: 25, y: 70 } } },
+          defense: { formation: 'box-1', positions: { [b.id]: { x: 60, y: 40 } } },
+        },
+      },
+    });
+    await toggleAttending(game.id, a.id);
+    const saved = await db.games.get(game.id);
+    expect(saved?.plan).toEqual([]);
+    expect(saved?.playCards).toEqual({
+      [segmentPlayCardKey(0)]: {
+        offense: { formation: '1-2-2', positions: {} },
+        defense: { formation: 'box-1', positions: {} },
+      },
+    });
+  });
+
   it('creates a demo team that can cover its positions', async () => {
     const team = await createDemoTeam();
     expect(team.requirement).toEqual({ G: 2, C: 1 });
@@ -158,6 +185,65 @@ describe('schema migrations', () => {
 
     const upgraded = new Next5Db(name);
     expect(await upgraded.games.get('g1')).toMatchObject({ status: 'live', events, locks: [] });
+    upgraded.close();
+    await Dexie.delete(name);
+  });
+
+  it('upgrades a v4 database to v5, copying legacy lineupKey playCards onto every matching segment independently (T7)', async () => {
+    const name = `migration-test-${newId()}`;
+    const v4 = new Dexie(name);
+    v4.version(1).stores({ teams: 'id, name, archived', players: 'id, teamId', games: 'id, teamId, date, status' });
+    v4.version(2).stores({});
+    v4.version(3).stores({});
+    v4.version(4).stores({ drills: 'id, name', practices: 'id, teamId, date, status' });
+
+    const fiveA = [
+      { playerId: 'p1', positionId: 'G' },
+      { playerId: 'p2', positionId: 'G' },
+      { playerId: 'p3', positionId: 'F' },
+      { playerId: 'p4', positionId: 'F' },
+      { playerId: 'p5', positionId: 'C' },
+    ];
+    const fiveB = [
+      { playerId: 'p1', positionId: 'G' },
+      { playerId: 'p2', positionId: 'G' },
+      { playerId: 'p3', positionId: 'F' },
+      { playerId: 'p4', positionId: 'F' },
+      { playerId: 'p6', positionId: 'C' },
+    ];
+    const legacyCard = {
+      offense: { formation: '1-2-2' as const, positions: { p1: { x: 40, y: 70 } } },
+      defense: { formation: 'box-1' as const, positions: {} },
+    };
+    await v4.table('games').add({
+      id: 'g1',
+      teamId: 't1',
+      status: 'planned',
+      plan: [fiveA, fiveB, fiveA],
+      played: [],
+      subbedOut: [],
+      statuses: {},
+      events: [],
+      locks: [],
+      playCards: {
+        [lineupKey(fiveA)]: legacyCard,
+      },
+    });
+    v4.close();
+
+    const upgraded = new Next5Db(name);
+    const game = await upgraded.games.get('g1');
+    expect(game?.playCards).toEqual({
+      [segmentPlayCardKey(0)]: legacyCard,
+      [segmentPlayCardKey(2)]: legacyCard,
+    });
+    // Segment 0 and segment 2 are independent clones (mutating one does not mutate the other).
+    expect(game?.playCards?.[segmentPlayCardKey(0)]).not.toBe(game?.playCards?.[segmentPlayCardKey(2)]);
+    // Running upgradeGameV5 again is idempotent.
+    const snapshot = structuredClone(game!);
+    upgradeGameV5(snapshot);
+    expect(snapshot.playCards).toEqual(game?.playCards);
+
     upgraded.close();
     await Dexie.delete(name);
   });

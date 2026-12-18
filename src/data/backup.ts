@@ -1,4 +1,4 @@
-import { db, upgradeGameV2, upgradeGameV3 } from './db';
+import { db, upgradeGameV2, upgradeGameV3, upgradeGameV5 } from './db';
 import { shareFile } from './share';
 import type { Drill, Game, Player, Practice, Team } from './types';
 import { isValidDrill, isValidGame, isValidPlayer, isValidPractice, isValidTeam } from './validate';
@@ -105,6 +105,7 @@ export function parseBackup(text: string): ParseResult {
   if (!(teams as unknown[]).every(isValidTeam) || !(players as unknown[]).every(isValidPlayer) || !gameList.every(isValidGame)) {
     return { ok: false, message: 'This backup is damaged and can’t be restored.' };
   }
+  for (const game of gameList) upgradeGameV5(game);
   return {
     ok: true,
     backup: {

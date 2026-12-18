@@ -9,7 +9,7 @@ import {
   resolveOverviewCards,
   segmentHeading,
 } from './gameOverviewPdf';
-import { computeStackPlan, defaultStackPositions, lineupKey } from '../domain/playCards';
+import { computeStackPlan, defaultStackPositions, segmentPlayCardKey } from '../domain/playCards';
 import type { Lineup } from '../engine';
 
 const asText = async (blob: Blob) => new TextDecoder('latin1').decode(await blob.arrayBuffer());
@@ -213,21 +213,37 @@ describe('game overview 8.5x11 PDF', () => {
     expect((text.match(/\/Type \/Page\b/g) ?? []).length).toBe(2);
   });
 
-  it('renders cleanly with custom dragged edits and without an opponent', async () => {
+  it('renders cleanly with independent per-segment edits for identical five-player lineups and without an opponent', async () => {
     const game = makeGame({
       opponent: '',
       playCards: {
-        [lineupKey(LINEUP_A)]: {
+        // Segments 0 and 4 both have LINEUP_A, with different custom positions.
+        [segmentPlayCardKey(0)]: {
           defense: { formation: '2-3', positions: { p1: { x: 50, y: 88 } } },
           offense: { formation: '2-2-1', positions: { p4: { x: 12, y: 20 } } },
           stack: { side: 'right-sideline', positions: {} },
         },
-        [lineupKey(LINEUP_B)]: {
+        [segmentPlayCardKey(4)]: {
+          defense: { formation: '2-3', positions: { p1: { x: 25, y: 40 } } },
+          offense: { formation: '2-2-1', positions: { p4: { x: 80, y: 60 } } },
+        },
+        [segmentPlayCardKey(1)]: {
           defense: { formation: 'box-1', positions: {} },
           stack: { side: 'left', positions: { p6: { x: 37, y: 8 } } },
         },
       },
     });
+    const pages = buildGameOverviewPages(game, TEAM, ROSTER);
+    const seg0 = pages[0]![0]!.segment;
+    const seg4 = pages[0]![4]!.segment;
+    expect(seg0.cards.defense.positions.p1).toEqual({ x: 50, y: 88 });
+    expect(seg4.cards.defense.positions.p1).toEqual({ x: 25, y: 40 });
+    expect(seg0.cards.offense.positions.p4).toEqual({ x: 12, y: 20 });
+    expect(seg4.cards.offense.positions.p4).toEqual({ x: 80, y: 60 });
+    // Segment 6 also has LINEUP_A with no custom edits — gets default spacing, not seg:0's edits.
+    const seg6 = pages[0]![6]!.segment;
+    expect(seg6.cards.defense.positions.p1).not.toEqual({ x: 50, y: 88 });
+
     const blob = await buildGameOverviewPdf(game, TEAM, ROSTER);
     expect(blob.size).toBeGreaterThan(2000);
   });

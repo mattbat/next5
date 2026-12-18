@@ -2,6 +2,7 @@ import { canCover, generatePlan, requiredSlots, type Lineup, type Lock, type Pla
 import type { Game, Player, Team } from '../data/types';
 import { changedSegments, warningKey } from './changes';
 import { activeLocks, describeError, segmentLabel, toEnginePlayers } from './game';
+import { reconcileGamePlayCards } from './playCards';
 import { displayPlayerName } from './playerName';
 
 /**
@@ -83,9 +84,10 @@ function refill(game: Game, team: Team, roster: Player[], locks: Lock[], options
   });
   if (!result.ok) return { ok: false, message: describeError(result.error, game, team.positions) };
   const existing = new Set(game.warnings.map(warningKey));
+  const playCards = reconcileGamePlayCards(game.playCards, game.plan, result.plan);
   return {
     ok: true,
-    game: { ...next, plan: result.plan, warnings: result.warnings, seed },
+    game: { ...next, plan: result.plan, warnings: result.warnings, seed, playCards },
     changed: changedSegments(game.plan, result.plan, 0),
     newWarnings: result.warnings.filter((w) => !existing.has(warningKey(w))),
   };

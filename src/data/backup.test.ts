@@ -13,6 +13,7 @@ import {
 } from './backup';
 import { db } from './db';
 import { addPlayer, createDemoTeam, createGame, createTeam, updateTeam } from './repo';
+import { lineupKey, segmentPlayCardKey } from '../domain/playCards';
 import { shareFile } from './share';
 
 beforeEach(async () => {
@@ -71,6 +72,54 @@ describe('createBackup and parseBackup', () => {
     expect(parsed.ok && parsed.backup.games[0]).toEqual({ id: 'g', played: [], subbedOut: [], statuses: {}, events: [], locks: [] });
     const noDate = parseBackup(JSON.stringify({ ...old, exportedAt: undefined }));
     expect(noDate.ok && noDate.backup.exportedAt).toBe('');
+  });
+
+  it('migrates legacy lineupKey playCards in older backups onto every matching segment', () => {
+    const fiveA = [
+      { playerId: 'p1', positionId: 'G' },
+      { playerId: 'p2', positionId: 'G' },
+      { playerId: 'p3', positionId: 'F' },
+      { playerId: 'p4', positionId: 'F' },
+      { playerId: 'p5', positionId: 'C' },
+    ];
+    const fiveB = [
+      { playerId: 'p1', positionId: 'G' },
+      { playerId: 'p2', positionId: 'G' },
+      { playerId: 'p3', positionId: 'F' },
+      { playerId: 'p4', positionId: 'F' },
+      { playerId: 'p6', positionId: 'C' },
+    ];
+    const cardsA = { defense: { formation: '3-2' as const, positions: { p1: { x: 50, y: 58 } } } };
+    const oldBackup = {
+      format: BACKUP_FORMAT,
+      version: 1,
+      exportedAt: '2026-12-10T00:00:00Z',
+      teams: [],
+      players: [],
+      games: [
+        {
+          id: 'g1',
+          plan: [fiveA, fiveB, fiveA],
+          played: [],
+          playCards: { [lineupKey(fiveA)]: cardsA },
+        },
+      ],
+    };
+    const parsed = parseBackup(JSON.stringify(oldBackup));
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.backup.games[0]!.playCards).toEqual({
+        [segmentPlayCardKey(0)]: cardsA,
+        [segmentPlayCardKey(2)]: cardsA,
+      });
+    }
+
+    // Still rejects damaged legacy playCards even when plan is empty.
+    const damaged = {
+      ...oldBackup,
+      games: [{ id: 'g1', plan: [], played: [], playCards: { 'a|b': { offense: { formation: '4-out', positions: {} } } } }],
+    };
+    expect(parseBackup(JSON.stringify(damaged))).toEqual({ ok: false, message: expect.stringMatching(/damaged/) });
   });
 });
 

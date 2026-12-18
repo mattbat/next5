@@ -115,10 +115,10 @@ export interface Game extends Record {
    */
   lastChange?: LastChange;
   /**
-   * Custom play-card layouts keyed by unique 5-player lineup (`lineupKey`).
+   * Custom play-card layouts keyed by segment (`seg:0`, `seg:1`, ...).
    * Missing entries use deterministic defaults.
    */
-  playCards?: Partial<{ [lineupKey: string]: LineupPlayCards }>;
+  playCards?: Partial<{ [segmentKey: string]: LineupPlayCards }>;
 }
 
 export type PlayCardKind = 'offense' | 'defense' | 'stack';
@@ -157,7 +157,10 @@ export interface PracticePlayCards {
 }
 
 /** The parts of a game a game-day change touches, kept for Undo (D2). */
-export type ChangeSnapshot = Pick<Game, 'plan' | 'subbedOut' | 'statuses' | 'attending' | 'locks' | 'events' | 'warnings'>;
+export type ChangeSnapshot = Pick<
+  Game,
+  'plan' | 'subbedOut' | 'statuses' | 'attending' | 'locks' | 'events' | 'warnings' | 'playCards'
+>;
 
 export interface LastChange {
   /** What it was, for the Undo button's label, e.g. "Sub out now". */
