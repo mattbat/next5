@@ -4,6 +4,16 @@ What changed in each release of next5, in plain words for coaches. Newest first.
 
 Changes that are merged but not released yet wait as notes in [`changes/`](changes/README.md). See "Releases" in the README for how a release is made.
 
+## 0.11.0 (2026-12-18)
+
+### New
+
+- Peek at upcoming (or earlier) practice blocks while running practice: tap any block in the top strip — or tap Up next — to check drills, groups, equipment, coaching notes and Play cards without interrupting the live timer, then tap Live or Return to live to jump back.
+
+### Improved
+
+- Practice mode now keeps your screen awake throughout practice — on both the practice plan and the live timer — and automatically re-acquires the wake lock if the phone drops it.
+
 ## 0.10.2 (2026-12-13)
 
 ### Improved
