@@ -383,4 +383,68 @@ describe('a practice from plan to review (PR1, PR4–PR10)', () => {
     expect(await screen.findByText('This practice hasn’t started.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'See the plan' })).toHaveAttribute('href', paths.practice(practice.id));
   });
+
+  it('keeps the screen awake across the practice plan and timer, and releases it when finished (PR7)', async () => {
+    const user = userEvent.setup();
+    const release = vi.fn(async () => {});
+    const request = vi.fn(async () => ({ release, addEventListener: vi.fn() }));
+    Object.defineProperty(navigator, 'wakeLock', { value: { request }, configurable: true });
+    try {
+      const team = await createDemoTeam();
+      const drill = await createDrill({ name: 'Closeouts', minutes: 8, court: 'half', tags: [], equipment: [], notes: '' });
+      const practice = await createPractice(team);
+      await editPractice(practice.id, () => ({
+        blocks: [{ id: 'b1', minutes: 8, skipped: false, stations: [{ drillId: drill.id, coach: '', group: 'all' as const }] }],
+      }));
+
+      // Planned practice screen acquires wake lock.
+      await goTo(paths.practice(practice.id));
+      render(<App />);
+      await screen.findByRole('button', { name: 'Start practice' });
+      await waitFor(() => expect(request).toHaveBeenCalledTimes(1));
+      expect(screen.queryByText(/may lock during practice/)).not.toBeInTheDocument();
+
+      // Starting practice acquires wake lock on the timer screen.
+      await user.click(screen.getByRole('button', { name: 'Start practice' }));
+      await screen.findByRole('heading', { name: 'Block 1 of 1', level: 1 });
+      await waitFor(() => expect(request).toHaveBeenCalledTimes(2));
+      expect(screen.queryByText(/may lock during practice/)).not.toBeInTheDocument();
+
+      // Going back to the plan while live still keeps the screen awake.
+      await user.click(screen.getByRole('link', { name: 'Back' }));
+      await screen.findByRole('link', { name: 'Back to practice' });
+      await waitFor(() => expect(request).toHaveBeenCalledTimes(3));
+
+      // Returning to the timer and finishing releases the lock on the review screen.
+      await user.click(screen.getByRole('link', { name: 'Back to practice' }));
+      await screen.findByRole('heading', { name: 'Block 1 of 1', level: 1 });
+      await waitFor(() => expect(request).toHaveBeenCalledTimes(4));
+      const releasesBeforeFinish = release.mock.calls.length;
+      await user.click(screen.getByRole('button', { name: 'Finish practice' }));
+      await screen.findByRole('heading', { name: 'Practice review', level: 1 });
+      await waitFor(() => expect(release.mock.calls.length).toBeGreaterThan(releasesBeforeFinish));
+      expect(request).toHaveBeenCalledTimes(4);
+    } finally {
+      delete (navigator as { wakeLock?: unknown }).wakeLock;
+    }
+  });
+
+  it('explains how to disable Auto-Lock when wake lock is unavailable during practice', async () => {
+    const team = await createDemoTeam();
+    const drill = await createDrill({ name: 'Closeouts', minutes: 8, court: 'half', tags: [], equipment: [], notes: '' });
+    const practice = await createPractice(team);
+    await editPractice(practice.id, () => ({
+      blocks: [{ id: 'b1', minutes: 8, skipped: false, stations: [{ drillId: drill.id, coach: '', group: 'all' as const }] }],
+    }));
+
+    // jsdom has no navigator.wakeLock, so both the plan and run screens warn like Game Day.
+    await goTo(paths.practice(practice.id));
+    render(<App />);
+    expect(await screen.findByText(/may lock during practice.*Auto-Lock to Never/)).toBeInTheDocument();
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Start practice' }));
+    await screen.findByRole('heading', { name: 'Block 1 of 1', level: 1 });
+    expect(screen.getByText(/may lock during practice.*Auto-Lock to Never/)).toBeInTheDocument();
+  });
 });

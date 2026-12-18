@@ -6,7 +6,7 @@ import { db } from '../data/db';
 import { DEFAULT_POSITIONS } from '../data/defaults';
 import { createTeam } from '../data/repo';
 import type { Game } from '../data/types';
-import { useWakeLock } from '../hooks/useWakeLock';
+import { useWakeLock, wakeLockStatus } from '../hooks/useWakeLock';
 import { PositionChip, PositionChips, PositionCounts } from './ui';
 
 const pwa = vi.hoisted(() => ({ needRefresh: true }));
@@ -190,6 +190,7 @@ describe('UpdateBanner', () => {
 
 describe('useWakeLock', () => {
   afterEach(() => {
+    vi.restoreAllMocks();
     delete (navigator as { wakeLock?: unknown }).wakeLock;
   });
 
@@ -235,5 +236,71 @@ describe('useWakeLock', () => {
     const { result } = renderHook(() => useWakeLock(true));
     await act(async () => {});
     expect(result.current).toEqual({ held: false, failed: true });
+    expect(wakeLockStatus()).toMatch(/failed \(Error: denied\)/);
+  });
+
+  it('re-acquires on focus or click after an initial refusal', async () => {
+    const { sentinel } = fakeWakeLock();
+    const request = vi
+      .fn<() => Promise<typeof sentinel>>()
+      .mockRejectedValueOnce(new Error('not allowed'))
+      .mockResolvedValue(sentinel);
+    Object.defineProperty(navigator, 'wakeLock', { value: { request }, configurable: true });
+
+    const { result } = renderHook(() => useWakeLock(true));
+    await act(async () => {});
+    expect(result.current).toEqual({ held: false, failed: true });
+
+    // Returning focus (e.g. after dismissing a system dialog) retries and succeeds.
+    await act(async () => window.dispatchEvent(new Event('focus')));
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(result.current).toEqual({ held: true, failed: false });
+    expect(wakeLockStatus()).toMatch(/^active/);
+
+    // While already held, clicks and pageshow do not request duplicate locks.
+    await act(async () => {
+      document.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      window.dispatchEvent(new Event('pageshow'));
+    });
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  it('re-acquires automatically when dropped while visible after >1s, and on click if dropped immediately', async () => {
+    const listeners: (() => void)[][] = [];
+    const makeSentinel = () => {
+      const list: (() => void)[] = [];
+      listeners.push(list);
+      return {
+        release: vi.fn(async () => list.splice(0).forEach((l) => l())),
+        addEventListener: (_: string, l: () => void) => list.push(l),
+      };
+    };
+    const request = vi.fn(async () => makeSentinel());
+    Object.defineProperty(navigator, 'wakeLock', { value: { request }, configurable: true });
+
+    let now = 10_000;
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
+
+    const { result } = renderHook(() => useWakeLock(true));
+    await act(async () => {});
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(result.current).toEqual({ held: true, failed: false });
+
+    // Dropped immediately (<1s): does not tight-loop, waits for user tap or focus.
+    now += 200;
+    await act(async () => listeners[0]!.splice(0).forEach((l) => l()));
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(result.current).toEqual({ held: false, failed: false });
+
+    // Next tap re-acquires.
+    await act(async () => document.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(result.current).toEqual({ held: true, failed: false });
+
+    // Dropped after being held >1s while still visible: automatically re-acquires.
+    now += 5_000;
+    await act(async () => listeners[1]!.splice(0).forEach((l) => l()));
+    expect(request).toHaveBeenCalledTimes(3);
+    expect(result.current).toEqual({ held: true, failed: false });
   });
 });

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { BETA } from '../beta';
 import { Section, TopBar } from '../components/ui';
 import { lastError } from '../errorLog';
+import { wakeLockStatus, wakeLockSupported } from '../hooks/useWakeLock';
 import { soundStatus } from '../practiceSound';
 import { paths } from '../router';
 import { noticeState, noticeStatus, type NoticeState } from '../timerNotice';
@@ -64,7 +65,8 @@ function readings(): [string, string][] {
     ['App height used', `${appHeight()}`],
     ['Safe areas (top / right / bottom / left)', safeAreaInsets()],
     ['Device pixel ratio', String(window.devicePixelRatio)],
-    ['Screen wake lock available', 'wakeLock' in navigator ? 'yes' : 'no'],
+    ['Screen wake lock available', wakeLockSupported() ? 'yes' : 'no'],
+    ['Last wake lock', wakeLockStatus()],
     ['Audio session (plays on silent)', audioSession()],
     ['Last sound', soundStatus()],
     ['Watch notifications', `${NOTICE_LABEL[noticeState()]}; last: ${noticeStatus()}`],

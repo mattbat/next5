@@ -35,6 +35,7 @@ import { shortPlayerName } from '../domain/playerName';
 import { coachesPlan, coachesPlanText } from '../domain/practicePlan';
 import { useBlockDrag } from '../hooks/useBlockDrag';
 import { usePracticeData } from '../hooks/usePracticeData';
+import { PRACTICE_SCREEN_MAY_LOCK, useWakeLock } from '../hooks/useWakeLock';
 import { navigate, paths } from '../router';
 import { unlock } from '../practiceSound';
 import { askForNotices } from '../timerNotice';
@@ -44,6 +45,7 @@ import { DrillPicker } from './DrillSheet';
 /** A practice's plan (PR4–PR6, PR10), and its review once it has run (PR8). */
 export function PracticeScreen({ practiceId }: { practiceId: string }) {
   const data = usePracticeData(practiceId);
+  const wakeLock = useWakeLock(data.state === 'ready' && data.practice.status !== 'done');
   if (data.state === 'loading') return <main className="screen" />;
   if (data.state === 'missing') {
     return (
@@ -53,7 +55,7 @@ export function PracticeScreen({ practiceId }: { practiceId: string }) {
       </main>
     );
   }
-  return <Plan key={data.practice.id} {...data} />;
+  return <Plan key={data.practice.id} {...data} screenMayLock={wakeLock.failed} />;
 }
 
 interface PlanProps {
@@ -62,9 +64,11 @@ interface PlanProps {
   roster: Player[];
   drills: Drill[];
   drillIndex: DrillIndex;
+  /** The phone couldn't keep the screen on (PR7). */
+  screenMayLock: boolean;
 }
 
-function Plan({ practice, team, roster, drills, drillIndex }: PlanProps) {
+function Plan({ practice, team, roster, drills, drillIndex, screenMayLock }: PlanProps) {
   const [picking, setPicking] = useState<{ blockId: string | null } | null>(null);
   const [choosing, setChoosing] = useState<{ blockId: string; index: number } | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -242,6 +246,8 @@ function Plan({ practice, team, roster, drills, drillIndex }: PlanProps) {
           Delete practice
         </button>
       </Section>
+
+      {!done && screenMayLock && (live || practice.blocks.length > 0) && <p className="hint">{PRACTICE_SCREEN_MAY_LOCK}</p>}
 
       {!done && (
         <footer className="footer">
