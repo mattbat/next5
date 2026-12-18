@@ -120,6 +120,16 @@ test('plans, runs and reviews a practice on a narrow phone', async ({ page }) =>
   await expect(page.getByRole('heading', { name: 'Block 1 of 3' })).toBeVisible();
   await expect(page.getByRole('timer')).toHaveText(/^(8:00|7:5\d)$/);
   await expectFits(page, 'Run practice');
+
+  // Peek at an upcoming practice block via the scrubber, verify fit, then return to live.
+  await page.getByRole('navigation', { name: 'Blocks (1 of 3)' }).getByRole('button', { name: /^Block 2:/ }).click();
+  await expect(page.getByRole('heading', { name: 'Block 2 of 3' })).toBeVisible();
+  await expect(page.getByRole('status')).toContainText('Peeking · Block 2 of 3');
+  await expect(page.getByText('Coach Alexandria · Everyone · Half court')).toBeVisible();
+  await expectFits(page, 'Run practice: peeking');
+  await page.getByRole('button', { name: 'Return to live (Block 1)' }).click();
+  await expect(page.getByRole('heading', { name: 'Block 1 of 3' })).toBeVisible();
+
   await page.getByRole('button', { name: 'Went well' }).click();
   await page.getByRole('button', { name: 'Next' }).click();
   await expect(page.getByRole('heading', { name: 'Block 2 of 3' })).toBeVisible();

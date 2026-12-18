@@ -2955,6 +2955,82 @@ textarea:focus {
 }
 
 /* Running a practice (PR7): this drill's countdown beside the practice's pace (PR7d). */
+.practice-scrubber {
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 10px;
+}
+
+.practice-scrubber .scrubber-pill {
+  flex: 1 1 0;
+  min-width: 30px;
+  height: 32px;
+  font-size: 13px;
+}
+
+.scrubber-pill.skipped:not(.peeking) {
+  text-decoration: line-through;
+  opacity: 0.72;
+}
+
+.practice-peek-banner {
+  margin: 0 0 10px;
+  padding: 6px 10px;
+  font-size: 13px;
+}
+
+.peek-banner-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.peek-banner-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.peek-live-clock {
+  font-size: 12.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--peek-text);
+}
+
+.peek-live-clock.soon {
+  color: var(--warn);
+}
+
+.peek-live-clock.over {
+  color: var(--out);
+}
+
+.run-peek-summary {
+  margin: 0 0 10px;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  border: 1px solid var(--peek-border);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--peek) 10%, transparent) 0%,
+    var(--surface) 100%
+  );
+}
+
+.run-peek-time {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.run-peek-summary .hint {
+  margin: 4px 0 0;
+}
+
 .run-duo {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -3074,6 +3150,15 @@ textarea:focus {
   min-width: 0;
 }
 
+.run-station.is-peek {
+  border: 1px solid var(--peek-border);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--peek) 8%, transparent) 0%,
+    var(--surface) 45%
+  );
+}
+
 .run-station-head {
   display: flex;
   align-items: flex-start;
@@ -3108,9 +3193,39 @@ textarea:focus {
   margin-top: 16px;
 }
 
-.run-next p {
-  margin: 4px 0 0;
+.run-next-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  margin-top: 6px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 16px;
+  text-align: left;
+  min-height: 44px;
+}
+
+.run-next-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
   color: var(--text-2);
+}
+
+.run-next-action {
+  flex: none;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--peek);
+}
+
+.footer .btn.return-live {
+  background: var(--peek);
+  color: var(--peek-ink);
 }
 
 .run-sound {
