@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.11.0",
+    "date": "2026-12-18",
+    "new": [
+      "Peek at upcoming (or earlier) practice blocks while running practice: tap any block in the top strip — or tap Up next — to check drills, groups, equipment, coaching notes and Play cards without interrupting the live timer, then tap Live or Return to live to jump back."
+    ],
+    "improved": [
+      "Practice mode now keeps your screen awake throughout practice — on both the practice plan and the live timer — and automatically re-acquires the wake lock if the phone drops it."
+    ]
+  },
+  {
     "version": "0.10.2",
     "date": "2026-12-13",
     "improved": [
