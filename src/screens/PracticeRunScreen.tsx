@@ -32,7 +32,7 @@ import {
   type DrillIndex,
 } from '../domain/practice';
 import { usePracticeData } from '../hooks/usePracticeData';
-import { useWakeLock } from '../hooks/useWakeLock';
+import { PRACTICE_SCREEN_MAY_LOCK, useWakeLock } from '../hooks/useWakeLock';
 import { beepPlan } from '../domain/beeps';
 import { nowPlaying as nowPlayingInfo, timeOfDay } from '../domain/nowPlaying';
 import { beep, leaveTrack, playTrack, setSoundOn, setTrackControls, soundOn, stopTrack, unlock } from '../practiceSound';
@@ -42,6 +42,7 @@ import { Rating } from './PracticeScreen';
 /** Running a practice (PR7): the current block's countdown, its stations and what's next. */
 export function PracticeRunScreen({ practiceId, now = () => Date.now() }: { practiceId: string; now?: () => number }) {
   const data = usePracticeData(practiceId);
+  const wakeLock = useWakeLock(data.state === 'ready' && data.practice.status === 'live');
   if (data.state === 'loading') return <main className="screen" />;
   if (data.state === 'missing') {
     return (
@@ -63,7 +64,16 @@ export function PracticeRunScreen({ practiceId, now = () => Date.now() }: { prac
       </main>
     );
   }
-  return <Run practice={practice} team={data.team} roster={data.roster} drillIndex={data.drillIndex} now={now} />;
+  return (
+    <Run
+      practice={practice}
+      team={data.team}
+      roster={data.roster}
+      drillIndex={data.drillIndex}
+      now={now}
+      screenMayLock={wakeLock.failed}
+    />
+  );
 }
 
 /** Re-renders a few times a second so the clock moves. */
@@ -89,16 +99,18 @@ function Run({
   roster,
   drillIndex,
   now,
+  screenMayLock,
 }: {
   practice: Practice;
   team: Team;
   roster: Player[];
   drillIndex: DrillIndex;
   now: () => number;
+  /** The phone couldn't keep the screen on (PR7). */
+  screenMayLock: boolean;
 }) {
   const running = practice.clock.startedAt !== null;
   useTick(running);
-  const wake = useWakeLock(true);
   const [sound, setSound] = useState(soundOn);
   const [playCardsDrill, setPlayCardsDrill] = useState<string | null>(null);
   // Block index being peeked (read-only); null means showing the live block.
@@ -244,7 +256,6 @@ function Run({
           </button>
         }
       />
-
       {visibleBlocks.length > 1 && (
         <nav className="scrubber practice-scrubber" aria-label={`Blocks (${livePosition} of ${visibleBlocks.length})`}>
           {visibleBlocks.map((entry, idx) => {
@@ -304,7 +315,7 @@ function Run({
         </div>
       )}
 
-      {wake.failed && <p className="hint">The screen may lock during practice. Keep the phone awake in Settings → Display & Brightness.</p>}
+      {screenMayLock && <p className="hint">{PRACTICE_SCREEN_MAY_LOCK}</p>}
 
       {isPeeking ? (
         <>

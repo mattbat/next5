@@ -761,8 +761,8 @@ export const TOPICS: Topic[] = [
           group. <b>Pause</b>, <b>+1 min</b>, <b>Skip</b> and <b>Next</b> do what they say. Tap any block in the strip at
           the top (or tap <b>Up next</b>) to <b>peek</b> ahead at upcoming drills, groups, equipment, coaching points and{' '}
           <b>Play cards</b> while the live timer keeps running; tap <b>Live</b> or <b>Return to live</b> to jump right
-          back. It beeps at one minute left and
-          at zero, keeps the screen on, and keeps time even if you close the app. Beside the countdown, <b>Practice</b> shows how many minutes ahead (green) or behind (red) you’ll finish, against your start time plus the practice length. It goes by the clock on the wall, so a late start and time spent paused count. Tap 👍 or 👎 on a drill as you go, or tap <b>Play cards</b> on any drill to walk through Offense, Defense or Inbounding Stack (<TopicLink id="play-cards">more about play cards</TopicLink>). Tapped the wrong button? <b>↶ Undo</b> under the timer puts it back, and the timer screen warns you when you’re running late.
+          back. It beeps at one minute left and at zero, keeps the screen awake throughout practice (on both the plan
+          and the timer screens, like Game Day), and keeps time even if you close the app. Beside the countdown, <b>Practice</b> shows how many minutes ahead (green) or behind (red) you’ll finish, against your start time plus the practice length. It goes by the clock on the wall, so a late start and time spent paused count. Tap 👍 or 👎 on a drill as you go, or tap <b>Play cards</b> on any drill to walk through Offense, Defense or Inbounding Stack (<TopicLink id="play-cards">more about play cards</TopicLink>). Tapped the wrong button? <b>↶ Undo</b> under the timer puts it back, and the timer screen warns you when you’re running late.
         </p>
         <Shot name="practice-run" caption="Running practice: drill countdown, practice pace, rotating stations and Play cards." />
         <Tip>
