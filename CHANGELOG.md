@@ -4,6 +4,12 @@ What changed in each release of next5, in plain words for coaches. Newest first.
 
 Changes that are merged but not released yet wait as notes in [`changes/`](changes/README.md). See "Releases" in the README for how a release is made.
 
+## 0.11.1 (2026-12-19)
+
+### Improved
+
+- Play cards now save independently for each segment instead of sharing one layout across every segment with the same five players, so you can rotate players into new spots later in the game. Swapping one player drops the sub right into that player's spot, and shuffling or re-planning keeps your chosen formations with fresh spacing for the new group.
+
 ## 0.11.0 (2026-12-18)
 
 ### New
