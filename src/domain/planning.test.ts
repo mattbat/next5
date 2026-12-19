@@ -3,6 +3,7 @@ import { DEFAULT_POSITIONS, DEFAULT_RULES } from '../data/defaults';
 import type { Game, Player, Team } from '../data/types';
 import { replan } from './changes';
 import { activeLocks, describeError, planGame, startGame } from './game';
+import { segmentPlayCardKey } from './playCards';
 import {
   clearLocks,
   isLineupLocked,
@@ -230,6 +231,43 @@ describe('regenerate from a segment (G8)', () => {
     expect(edit.game.plan[6]!.map((s) => s.playerId).sort()).toEqual(game.plan[6]!.map((s) => s.playerId).sort());
     expect(edit.game.seed).toBe(game.seed + 1);
     expect(edit.changed.every((s) => s >= 3)).toBe(true);
+  });
+
+  it('reconciles per-segment play cards on swaps (sub takes leaving spot) and shuffles (keeps formations)', () => {
+    const base = plannedGame();
+    const out = base.plan[0]!.find((s) => s.positionId === 'F')!.playerId;
+    const stay = base.plan[0]!.find((s) => s.playerId !== out)!.playerId;
+    const into = benchAt(base, 0).find((id) => roster.find((p) => p.id === id)!.skills.F)!;
+
+    const withCards: Game = {
+      ...base,
+      playCards: {
+        [segmentPlayCardKey(0)]: {
+          offense: { formation: '1-2-2', positions: { [out]: { x: 22, y: 44 }, [stay]: { x: 77, y: 33 } } },
+          defense: { formation: 'box-1', positions: { [out]: { x: 50, y: 60 } } },
+        },
+        [segmentPlayCardKey(5)]: {
+          offense: { formation: '1-2-2', positions: { [base.plan[5]![0]!.playerId]: { x: 30, y: 70 } } },
+          stack: { side: 'left-sideline', positions: { [base.plan[5]![0]!.playerId]: { x: 10, y: 75 } } },
+        },
+      },
+    };
+
+    // Single-player swap on segment 0 puts `into` into `out`'s court spot and keeps `stay`'s spot.
+    const swapped = unwrap(swapInPlan(withCards, team, roster, 0, out, into)).game;
+    const seg0 = swapped.playCards?.[segmentPlayCardKey(0)];
+    expect(seg0?.offense?.formation).toBe('1-2-2');
+    expect(seg0?.offense?.positions[into]).toEqual({ x: 22, y: 44 });
+    expect(seg0?.offense?.positions[stay]).toEqual({ x: 77, y: 33 });
+    expect(seg0?.offense?.positions[out]).toBeUndefined();
+    expect(seg0?.defense?.formation).toBe('box-1');
+    expect(seg0?.defense?.positions[into]).toEqual({ x: 50, y: 60 });
+
+    // Shuffling from segment 3 onward keeps segment 0 verbatim and keeps segment 5's formations/stack side.
+    const shuffled = unwrap(shuffleFrom(swapped, team, roster, 3)).game;
+    expect(shuffled.playCards?.[segmentPlayCardKey(0)]).toEqual(seg0);
+    expect(shuffled.playCards?.[segmentPlayCardKey(5)]?.offense?.formation).toBe('1-2-2');
+    expect(shuffled.playCards?.[segmentPlayCardKey(5)]?.stack?.side).toBe('left-sideline');
   });
 });
 

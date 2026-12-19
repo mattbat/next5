@@ -21,13 +21,19 @@ import {
   defaultStackPositions,
   formationRoles,
   isGenericPlayerId,
+  isSegmentPlayCardKey,
   isSidelineStack,
+  keepPlayCardFormations,
   lineupKey,
   mirrorPositions,
+  parseSegmentPlayCardKey,
   practiceBaseLineup,
   practiceCardLineup,
+  reconcileGamePlayCards,
   resolvePlayCards,
+  segmentPlayCardKey,
   stackLaneX,
+  swapPlayerInPlayCards,
 } from './playCards';
 
 const lineup2G2F1C: Lineup = [
@@ -45,6 +51,127 @@ const lineup1G2F2C: Lineup = [
   { playerId: 'c1', positionId: 'C' },
   { playerId: 'c2', positionId: 'C' },
 ];
+
+describe('segment play card keys', () => {
+  it('formats, recognizes, and parses per-segment keys cleanly', () => {
+    expect(segmentPlayCardKey(0)).toBe('seg:0');
+    expect(segmentPlayCardKey(7)).toBe('seg:7');
+    expect(isSegmentPlayCardKey('seg:0')).toBe(true);
+    expect(isSegmentPlayCardKey('seg:12')).toBe(true);
+    expect(isSegmentPlayCardKey('c1|f1|f2|g1|g2')).toBe(false);
+    expect(isSegmentPlayCardKey('seg:-1')).toBe(false);
+    expect(parseSegmentPlayCardKey('seg:3')).toBe(3);
+    expect(parseSegmentPlayCardKey('c1|f1|f2|g1|g2')).toBeNull();
+  });
+});
+
+describe('play card reconciliation on lineup changes', () => {
+  it('keeps formations and stack side while clearing custom coordinates', () => {
+    const kept = keepPlayCardFormations({
+      offense: { formation: '1-2-2', positions: { g1: { x: 20, y: 80 } } },
+      defense: { formation: 'box-1', positions: { c1: { x: 50, y: 30 } } },
+      stack: { side: 'left-sideline', positions: { f1: { x: 10, y: 75 } } },
+    });
+    expect(kept).toEqual({
+      offense: { formation: '1-2-2', positions: {} },
+      defense: { formation: 'box-1', positions: {} },
+      stack: { side: 'left-sideline', positions: {} },
+    });
+    expect(keepPlayCardFormations(undefined)).toBeUndefined();
+    expect(keepPlayCardFormations({})).toBeUndefined();
+  });
+
+  it('transfers the leaving player spot to the incoming player on a single-player swap', () => {
+    const saved = {
+      offense: {
+        formation: '1-2-2' as const,
+        positions: {
+          g1: { x: 48, y: 70 },
+          g2: { x: 22, y: 45 },
+          f1: { x: 80, y: 44 },
+          f2: { x: 35, y: 26 },
+          c1: { x: 66, y: 25 },
+        },
+      },
+      defense: { formation: '3-2' as const, positions: {} },
+      stack: {
+        side: 'left' as const,
+        positions: { c1: { x: 37, y: 7.5 }, g1: { x: 37, y: 36 } },
+      },
+    };
+    const swapped = swapPlayerInPlayCards(lineup2G2F1C, saved, 'g2', 'c2');
+    expect(swapped?.offense?.formation).toBe('1-2-2');
+    expect(swapped?.offense?.positions).toEqual({
+      g1: { x: 48, y: 70 },
+      f1: { x: 80, y: 44 },
+      f2: { x: 35, y: 26 },
+      c1: { x: 66, y: 25 },
+      c2: { x: 22, y: 45 },
+    });
+    expect(swapped?.offense?.positions.g2).toBeUndefined();
+    // Formation-only card stays empty so defaults apply to the new lineup.
+    expect(swapped?.defense).toEqual({ formation: '3-2', positions: {} });
+    // Partial stack card keeps custom spots and puts c2 into g2's resolved stack spot without collisions.
+    expect(swapped?.stack?.side).toBe('left');
+    expect(swapped?.stack?.positions.c1).toEqual({ x: 37, y: 7.5 });
+    expect(swapped?.stack?.positions.g1).toEqual({ x: 37, y: 36 });
+    expect(swapped?.stack?.positions.g2).toBeUndefined();
+    expect(swapped?.stack?.positions.c2).toBeDefined();
+  });
+
+  it('reconciles unchanged, single-swapped, multi-changed, cleared, and truncated segments', () => {
+    const altLineup: Lineup = [
+      { playerId: 'a1', positionId: 'G' },
+      { playerId: 'a2', positionId: 'G' },
+      { playerId: 'a3', positionId: 'F' },
+      { playerId: 'a4', positionId: 'F' },
+      { playerId: 'a5', positionId: 'C' },
+    ];
+    const beforePlan = [lineup2G2F1C, lineup2G2F1C, lineup2G2F1C, lineup2G2F1C];
+    const afterPlan = [
+      lineup2G2F1C, // seg:0 unchanged
+      lineup1G2F2C, // seg:1 single swap: g2 -> c2
+      altLineup, // seg:2 all 5 changed
+    ]; // seg:3 truncated
+
+    const cardWithPos = {
+      offense: { formation: '1-2-2' as const, positions: { g2: { x: 18, y: 55 }, g1: { x: 50, y: 66 } } },
+      defense: { formation: 'box-1' as const, positions: { c1: { x: 50, y: 30 } } },
+    };
+    const playCards = {
+      [segmentPlayCardKey(0)]: cardWithPos,
+      [segmentPlayCardKey(1)]: cardWithPos,
+      [segmentPlayCardKey(2)]: cardWithPos,
+      [segmentPlayCardKey(3)]: cardWithPos,
+    };
+
+    const reconciled = reconcileGamePlayCards(playCards, beforePlan, afterPlan)!;
+    // seg:0 kept verbatim
+    expect(reconciled[segmentPlayCardKey(0)]).toBe(cardWithPos);
+    // seg:1 single swap transferred g2's spot to c2
+    expect(reconciled[segmentPlayCardKey(1)]?.offense?.formation).toBe('1-2-2');
+    expect(reconciled[segmentPlayCardKey(1)]?.offense?.positions.c2).toEqual({ x: 18, y: 55 });
+    expect(reconciled[segmentPlayCardKey(1)]?.offense?.positions.g2).toBeUndefined();
+    // seg:2 multi-change kept formations and cleared dragged positions
+    expect(reconciled[segmentPlayCardKey(2)]).toEqual({
+      offense: { formation: '1-2-2', positions: {} },
+      defense: { formation: 'box-1', positions: {} },
+    });
+    // seg:3 dropped because new plan has 3 segments
+    expect(reconciled[segmentPlayCardKey(3)]).toBeUndefined();
+
+    // Clearing the plan keeps formations for all existing segments with empty positions
+    const cleared = reconcileGamePlayCards(playCards, beforePlan, [])!;
+    expect(cleared[segmentPlayCardKey(0)]).toEqual({
+      offense: { formation: '1-2-2', positions: {} },
+      defense: { formation: 'box-1', positions: {} },
+    });
+    expect(cleared[segmentPlayCardKey(3)]).toEqual({
+      offense: { formation: '1-2-2', positions: {} },
+      defense: { formation: 'box-1', positions: {} },
+    });
+  });
+});
 
 describe('lineupKey', () => {
   it('returns the same canonical key regardless of slot order', () => {

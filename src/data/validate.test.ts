@@ -33,7 +33,7 @@ describe('shape checks for incoming data (C4)', () => {
       events: [{ kind: 'swap-now', segment: 0, out: 'a', in: 'b' }],
       handoff: { n: 2, role: 'coach', away: true, sentAt: 5 },
       playCards: {
-        'a|b|c|d|e': {
+        'seg:0': {
           offense: { formation: '1-2-2', positions: { a: { x: 50, y: 66 } } },
           defense: { formation: 'box-1', positions: { a: { x: 50, y: 62 } } },
           stack: { side: 'left', positions: { a: { x: 37, y: 5.5 } } },

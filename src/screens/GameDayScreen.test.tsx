@@ -417,9 +417,11 @@ describe('game day changes', () => {
     expect((await savedGame(game.id)).events.at(-1)?.kind).toBe('swap-now');
   });
 
-  it('opens play cards for both On court and Up next and persists edits per unique lineup', async () => {
+  it('opens play cards for both On court and Up next and persists edits per segment', async () => {
     const user = userEvent.setup();
     const game = await startLiveGame();
+    // Give segment 1 the exact same five players as segment 0 to prove they stay independent.
+    await saveGame({ ...game, plan: game.plan.map((l, i) => (i === 1 ? game.plan[0]! : l)) });
     render(<App />);
     await user.click(await screen.findByRole('button', { name: 'Play cards for Q1 · 1 of 2' }));
     expect(screen.getByRole('dialog', { name: 'Play cards: Offense' })).toBeInTheDocument();
@@ -429,7 +431,7 @@ describe('game day changes', () => {
     await user.click(screen.getByRole('radio', { name: '3-2 Zone' }));
     await waitFor(async () => {
       const saved = await savedGame(game.id);
-      expect(Object.values(saved.playCards ?? {})[0]?.defense?.formation).toBe('3-2');
+      expect(saved.playCards?.['seg:0']?.defense?.formation).toBe('3-2');
     });
 
     await user.click(screen.getByRole('button', { name: 'Next ›' }));
@@ -437,10 +439,18 @@ describe('game day changes', () => {
     await user.click(screen.getAllByRole('button', { name: 'Done' }).at(-1)!);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
-    // Open Play cards for the upcoming rotation directly from Up next.
+    // Open Play cards for Up next (segment 1, same 5 players): starts at default 2-3 Zone, independent of segment 0.
     await user.click(screen.getByRole('button', { name: 'Play cards for Q1 · 2 of 2' }));
     expect(screen.getByRole('dialog', { name: 'Play cards: Offense' })).toBeInTheDocument();
     expect(within(screen.getByRole('dialog')).getByText('Q1 · 2 of 2')).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: 'Defense' }));
+    expect(screen.getByRole('radio', { name: '2-3 Zone' })).toBeChecked();
+    await user.click(screen.getByRole('radio', { name: 'Box & 1' }));
+    await waitFor(async () => {
+      const saved = await savedGame(game.id);
+      expect(saved.playCards?.['seg:0']?.defense?.formation).toBe('3-2');
+      expect(saved.playCards?.['seg:1']?.defense?.formation).toBe('box-1');
+    });
     await user.click(screen.getByRole('button', { name: 'Done' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });

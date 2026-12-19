@@ -82,19 +82,19 @@ test('plans and runs a full game on an iPhone-sized screen', async ({ page }) =>
   expect(box!.height).toBeGreaterThanOrEqual(60);
 
   await next.click();
-  await expect(page.getByRole('heading', { name: 'Q1 · 2 of 2' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Q1 · 2 of 2', level: 1 })).toBeVisible();
   await next.click();
-  await expect(page.getByRole('heading', { name: 'Q2 · 1 of 2' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Q2 · 1 of 2', level: 1 })).toBeVisible();
   await page.getByRole('button', { name: '↶ Undo' }).click();
-  await expect(page.getByRole('heading', { name: 'Q1 · 2 of 2' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Q1 · 2 of 2', level: 1 })).toBeVisible();
 
   // Closing or reloading the app never loses the game (D8).
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Q1 · 2 of 2' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Q1 · 2 of 2', level: 1 })).toBeVisible();
 
   for (const nextHeading of ['Q2 · 1 of 2', 'Q2 · 2 of 2', 'Q3 · 1 of 2', 'Q3 · 2 of 2', 'Q4 · 1 of 2', 'Q4 · 2 of 2']) {
     await next.click();
-    await expect(page.getByRole('heading', { name: nextHeading })).toBeVisible();
+    await expect(page.getByRole('heading', { name: nextHeading, level: 1 })).toBeVisible();
   }
   await expect(page.getByText('This is the final lineup.', { exact: false })).toBeVisible();
   await page.getByRole('button', { name: 'End game' }).click();
@@ -177,7 +177,7 @@ test('handles an injury, re-plans, and goes to overtime', async ({ page }) => {
   const next = page.getByRole('button', { name: 'Next' });
   for (const nextHeading of ['Q1 · 2 of 2', 'Q2 · 1 of 2', 'Q2 · 2 of 2', 'Q3 · 1 of 2', 'Q3 · 2 of 2', 'Q4 · 1 of 2', 'Q4 · 2 of 2']) {
     await next.click();
-    await expect(page.getByRole('heading', { name: nextHeading })).toBeVisible();
+    await expect(page.getByRole('heading', { name: nextHeading, level: 1 })).toBeVisible();
   }
   await page.getByRole('button', { name: '+ OT' }).click();
   await expect(page.getByRole('heading', { name: 'Up next · OT1' })).toBeVisible();

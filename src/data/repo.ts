@@ -2,6 +2,7 @@ import { db } from './db';
 import { receivedHandoff, roleOf, type GameHandoff } from './handoff';
 import { DEFAULT_FORMAT, DEFAULT_POSITIONS, DEFAULT_RULES, DEMO_PLAYERS } from './defaults';
 import { setStationPlayer } from '../domain/practice';
+import { reconcileGamePlayCards } from '../domain/playCards';
 import { STARTER_DRILLS } from './starterDrills';
 import type { Drill, Game, LineupPlayCards, Player, Practice, PracticePlayCards, Station, Team } from './types';
 
@@ -141,7 +142,7 @@ export async function updateGame(id: string, changes: Partial<Omit<Game, 'id' | 
 }
 
 /**
- * Updates one unique lineup's play cards from the latest saved copy of the game
+ * Updates one segment's play cards from the latest saved copy of the game
  * inside a transaction, so fast drags never overwrite concurrent game edits.
  */
 export async function updateGamePlayCards(
@@ -173,7 +174,8 @@ export async function toggleAttending(gameId: string, playerId: string): Promise
       ? game.attending.filter((id) => id !== playerId)
       : [...game.attending, playerId];
     const locks = game.locks.filter((l) => l.playerId !== playerId);
-    await db.games.update(gameId, { attending, locks, plan: [], warnings: [], updatedAt: Date.now() });
+    const playCards = reconcileGamePlayCards(game.playCards, game.plan, []);
+    await db.games.update(gameId, { attending, locks, plan: [], warnings: [], playCards, updatedAt: Date.now() });
   });
 }
 

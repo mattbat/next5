@@ -288,16 +288,35 @@ describe('regenerate (G8)', () => {
     expect(saved.locks).toHaveLength(5);
   });
 
-  it('opens play cards from the plan screen and persists changes', async () => {
+  it('opens play cards from the plan screen and keeps segments independent even with the same five players', async () => {
     const user = userEvent.setup();
     const game = await openPlan();
+    // Give segment 2 the exact same five players as segment 0.
+    const sameFivePlan = game.plan.map((l, i) => (i === 2 ? game.plan[0]! : l));
+    await saveGame({ ...game, plan: sameFivePlan });
+
+    // Edit segment 0 -> Box & 1
     await user.click(screen.getByRole('button', { name: 'Play cards' }));
     expect(screen.getByRole('dialog', { name: 'Play cards: Offense' })).toBeInTheDocument();
     await user.click(screen.getByRole('tab', { name: 'Defense' }));
     await user.click(screen.getByRole('radio', { name: 'Box & 1' }));
     await waitFor(async () => {
       const saved = await savedGame(game.id);
-      expect(Object.values(saved.playCards ?? {})[0]?.defense?.formation).toBe('box-1');
+      expect(saved.playCards?.['seg:0']?.defense?.formation).toBe('box-1');
+    });
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    // Switch to Q2 · 1 of 2 (segment 2, identical 5 players): should still default to 2-3 Zone, not Box & 1.
+    await user.click(screen.getByRole('button', { name: 'Q2 · 1 of 2' }));
+    await user.click(screen.getByRole('button', { name: 'Play cards' }));
+    await user.click(screen.getByRole('tab', { name: 'Defense' }));
+    expect(screen.getByRole('radio', { name: '2-3 Zone' })).toBeChecked();
+    await user.click(screen.getByRole('radio', { name: '3-2 Zone' }));
+    await waitFor(async () => {
+      const saved = await savedGame(game.id);
+      expect(saved.playCards?.['seg:0']?.defense?.formation).toBe('box-1');
+      expect(saved.playCards?.['seg:2']?.defense?.formation).toBe('3-2');
     });
     await user.click(screen.getByRole('button', { name: 'Done' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();

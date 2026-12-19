@@ -15,6 +15,7 @@ import {
 import { addPlayer, changedSinceSent, sharedAway, createDemoTeam, createGame, markSent, receiveGame, saveGame, takeBack, updateGame } from './repo';
 import type { Game, Handoff } from './types';
 import { nextSegment, planGame, startGame } from '../domain/game';
+import { lineupKey, segmentPlayCardKey } from '../domain/playCards';
 
 beforeEach(async () => {
   await Promise.all([db.teams.clear(), db.players.clear(), db.games.clear()]);
@@ -254,5 +255,18 @@ describe('sending and receiving on this phone', () => {
     expect((await db.players.get(renamed.id))!.name).toBe('Renamed');
     expect((await db.teams.get(team.id))!.name).toBe('New name');
     expect(await db.games.get(game.id)).toMatchObject({ status: 'final', handoff: { role: 'coach', away: false } });
+  });
+
+  it('migrates legacy lineupKey playCards when opening a shared game from an older app version', async () => {
+    const { team, roster, game } = await plannedGame();
+    const first = game.plan[0]!;
+    const cards = { offense: { formation: '1-2-2' as const, positions: { [first[0]!.playerId]: { x: 45, y: 60 } } } };
+    const legacy = makeHandoff({ ...game, playCards: { [lineupKey(first)]: cards } }, team, roster);
+    const parsed = parseHandoff(JSON.stringify(legacy));
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.handoff.game.playCards?.[segmentPlayCardKey(0)]).toEqual(cards);
+      expect(parsed.handoff.game.playCards?.[lineupKey(first)]).toBeUndefined();
+    }
   });
 });

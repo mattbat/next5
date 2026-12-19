@@ -73,9 +73,30 @@ export function clampPoint(point: CourtPoint, allowBaseline: boolean): CourtPoin
   };
 }
 
+const SEGMENT_KEY_PREFIX = 'seg:';
+const SEGMENT_KEY_RE = /^seg:(\d+)$/;
+
+/** Storage key for one segment's play cards (`seg:0`, `seg:1`, ...). */
+export function segmentPlayCardKey(segmentIndex: number): string {
+  return `${SEGMENT_KEY_PREFIX}${segmentIndex}`;
+}
+
+/** True when a play-card map key is a per-segment key (`seg:0`, `seg:1`, ...). */
+export function isSegmentPlayCardKey(key: string): boolean {
+  return SEGMENT_KEY_RE.test(key);
+}
+
+/** Parses the 0-based segment index from a segment play-card key, or null. */
+export function parseSegmentPlayCardKey(key: string): number | null {
+  const match = SEGMENT_KEY_RE.exec(key);
+  if (!match) return null;
+  return Number(match[1]);
+}
+
 /**
- * Canonical key for a unique set of on-court players, independent of display order.
- * Two segments with the same five players share the same play cards.
+ * Legacy canonical key for a unique set of on-court players, independent of
+ * display order. Used only when migrating games saved before play cards became
+ * per-segment.
  */
 export function lineupKey(lineup: Lineup): string {
   return [...lineup]
@@ -394,6 +415,135 @@ export function resolvePlayCards(lineup: Lineup, saved?: LineupPlayCards): Resol
       positions: mergePositions(lineup, stackDefaults, saved?.stack?.positions, true),
     },
   };
+}
+
+/**
+ * Keeps saved offense/defense formations and stack side while clearing custom
+ * player coordinates so a new lineup starts cleanly spaced in those formations.
+ */
+export function keepPlayCardFormations(saved: LineupPlayCards | undefined): LineupPlayCards | undefined {
+  if (!saved) return undefined;
+  const next: LineupPlayCards = {
+    ...(saved.offense ? { offense: { formation: saved.offense.formation, positions: {} } } : {}),
+    ...(saved.defense ? { defense: { formation: saved.defense.formation, positions: {} } } : {}),
+    ...(saved.stack ? { stack: { side: saved.stack.side, positions: {} } } : {}),
+  };
+  return next.offense || next.defense || next.stack ? next : undefined;
+}
+
+function replacePlayerInPositions(
+  savedPositions: Partial<{ [playerId: PlayerId]: CourtPoint }>,
+  resolvedBefore: Record<PlayerId, CourtPoint>,
+  outId: PlayerId,
+  inId: PlayerId,
+): Partial<{ [playerId: PlayerId]: CourtPoint }> {
+  if (Object.keys(savedPositions).length === 0) return {};
+  const next: Partial<{ [playerId: PlayerId]: CourtPoint }> = {};
+  for (const [id, pt] of Object.entries(resolvedBefore)) {
+    if (id === outId) continue;
+    next[id] = { ...pt };
+  }
+  const leavingSpot = resolvedBefore[outId] ?? savedPositions[outId];
+  if (leavingSpot) next[inId] = { ...leavingSpot };
+  return next;
+}
+
+/**
+ * Updates one segment's play cards after a single-player swap (`outId` -> `inId`):
+ * preserves formations/stack side and the other 4 players' positions, placing
+ * the incoming player directly into the outgoing player's court spot.
+ */
+export function swapPlayerInPlayCards(
+  beforeLineup: Lineup,
+  saved: LineupPlayCards | undefined,
+  outId: PlayerId,
+  inId: PlayerId,
+): LineupPlayCards | undefined {
+  if (!saved) return undefined;
+  const resolved = resolvePlayCards(beforeLineup, saved);
+  const next: LineupPlayCards = {
+    ...(saved.offense
+      ? {
+          offense: {
+            formation: saved.offense.formation,
+            positions: replacePlayerInPositions(saved.offense.positions, resolved.offense.positions, outId, inId),
+          },
+        }
+      : {}),
+    ...(saved.defense
+      ? {
+          defense: {
+            formation: saved.defense.formation,
+            positions: replacePlayerInPositions(saved.defense.positions, resolved.defense.positions, outId, inId),
+          },
+        }
+      : {}),
+    ...(saved.stack
+      ? {
+          stack: {
+            side: saved.stack.side,
+            positions: replacePlayerInPositions(saved.stack.positions, resolved.stack.positions, outId, inId),
+          },
+        }
+      : {}),
+  };
+  return next.offense || next.defense || next.stack ? next : undefined;
+}
+
+/**
+ * Reconciles per-segment play cards when a game's plan changes:
+ * - Unchanged 5-player segment: kept verbatim (formations + custom positions).
+ * - Single-player swap (4 stay, 1 out, 1 in): keeps formations and the 4 staying
+ *   players' spots, placing the incoming player into the leaving player's spot.
+ * - Multi-player change (shuffle / regenerate / re-plan) or cleared plan: keeps
+ *   chosen formations and stack side while clearing dragged coordinates so the
+ *   new players start cleanly spaced.
+ * - Segments beyond the new non-empty plan length are dropped.
+ */
+export function reconcileGamePlayCards(
+  playCards: Partial<{ [segmentKey: string]: LineupPlayCards }> | undefined,
+  beforePlan: Lineup[],
+  afterPlan: Lineup[],
+): Partial<{ [segmentKey: string]: LineupPlayCards }> | undefined {
+  if (!playCards) return undefined;
+  const next: Partial<{ [segmentKey: string]: LineupPlayCards }> = {};
+
+  for (const [key, saved] of Object.entries(playCards)) {
+    if (!saved) continue;
+    const index = parseSegmentPlayCardKey(key);
+    if (index === null) continue;
+    if (afterPlan.length === 0) {
+      const kept = keepPlayCardFormations(saved);
+      if (kept) next[key] = kept;
+      continue;
+    }
+    if (index >= afterPlan.length) continue;
+
+    const before = beforePlan[index];
+    const after = afterPlan[index]!;
+    if (!before) {
+      const kept = keepPlayCardFormations(saved);
+      if (kept) next[key] = kept;
+      continue;
+    }
+
+    const beforeIds = new Set(before.map((s) => s.playerId));
+    const afterIds = new Set(after.map((s) => s.playerId));
+    const removed = [...beforeIds].filter((id) => !afterIds.has(id));
+    const added = [...afterIds].filter((id) => !beforeIds.has(id));
+
+    if (removed.length === 0 && added.length === 0) {
+      next[key] = saved;
+    } else if (removed.length === 1 && added.length === 1) {
+      const swapped = swapPlayerInPlayCards(before, saved, removed[0]!, added[0]!);
+      if (swapped) next[key] = swapped;
+    } else {
+      const kept = keepPlayCardFormations(saved);
+      if (kept) next[key] = kept;
+    }
+  }
+
+  return Object.keys(next).length > 0 ? next : undefined;
 }
 
 // Stack movement annotations & animation

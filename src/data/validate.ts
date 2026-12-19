@@ -95,6 +95,7 @@ const isLastChange = exact({
     locks: listOf(isLock),
     events: listOf(isEvent),
     warnings: listOf(isObject),
+    playCards: (v) => v === undefined || isPlayCardsMap(v),
   }),
 });
 

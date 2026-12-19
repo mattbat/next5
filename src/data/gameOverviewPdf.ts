@@ -18,7 +18,7 @@ import {
   defaultDefensePositions,
   defaultOffensePositions,
   defaultStackPositions,
-  lineupKey,
+  segmentPlayCardKey,
   type ResolvedPlayCards,
 } from '../domain/playCards';
 import { displayPlayerName } from '../domain/playerName';
@@ -149,7 +149,7 @@ export function buildGameOverviewPages(game: Game, team: Team, roster: Player[])
   const byId = new Map(roster.map((p) => [p.id, p]));
   const segments: SegmentOverviewData[] = game.plan.map((rawLineup, index) => {
     const lineup = sortLineup(rawLineup, team.positions, byId);
-    const saved = game.playCards?.[lineupKey(rawLineup)];
+    const saved = game.playCards?.[segmentPlayCardKey(index)];
     const label = segmentLabel(game.format, index);
     return {
       index,

@@ -13,6 +13,7 @@ import {
 } from '../engine';
 import type { Game, GameEvent, Player, PlayerStatus, Position, Team } from '../data/types';
 import { activeLocks, describeError, describeWarning, segmentLabel, toEnginePlayers } from './game';
+import { reconcileGamePlayCards } from './playCards';
 import { displayPlayerName } from './playerName';
 
 /**
@@ -192,7 +193,8 @@ export function swapNow(
   }
   const swapped = swapInLineup(lineup, outId, inId, game, team, roster);
   const plan = game.plan.map((l, i) => (i === game.current ? swapped.lineup : l));
-  let next = withEvent({ ...game, plan, subbedOut: [] }, { kind: 'swap-now', segment: game.current, out: outId, in: inId });
+  const playCards = reconcileGamePlayCards(game.playCards, game.plan, plan);
+  let next = withEvent({ ...game, plan, subbedOut: [], playCards }, { kind: 'swap-now', segment: game.current, out: outId, in: inId });
   if (options?.thenOut) next = setStatus(next, outId, { kind: 'out', fromCurrent: true });
   return { ok: true, game: next, warnings: swapWarnings(game, next, roster, swapped.uncovered) };
 }
@@ -214,12 +216,13 @@ export function swapNext(game: Game, team: Team, roster: Player[], outId: Player
   }
   const swapped = swapInLineup(lineup, outId, inId, game, team, roster);
   const plan = game.plan.map((l, i) => (i === segment ? swapped.lineup : l));
+  const playCards = reconcileGamePlayCards(game.playCards, game.plan, plan);
   const locks: Lock[] = [
     ...game.locks.filter((l) => !(l.segment === segment && (l.playerId === outId || l.playerId === inId))),
     { segment, playerId: inId, kind: 'in' },
     { segment, playerId: outId, kind: 'out' },
   ];
-  const next = withEvent({ ...game, plan, locks }, { kind: 'swap-next', segment, out: outId, in: inId });
+  const next = withEvent({ ...game, plan, locks, playCards }, { kind: 'swap-next', segment, out: outId, in: inId });
   return { ok: true, game: next, warnings: swapWarnings(game, next, roster, swapped.uncovered) };
 }
 
@@ -327,7 +330,8 @@ export function replan(game: Game, team: Team, roster: Player[], seed?: number):
   const plan = [...game.plan.slice(0, game.current + 1), ...result.plan.slice(game.current + 1)];
   const changed = changedSegments(game.plan, plan, game.current + 1);
   const locks = game.locks.filter((l) => !dropped.includes(l.segment));
-  const next = withEvent({ ...game, plan, locks, warnings: result.warnings }, {
+  const playCards = reconcileGamePlayCards(game.playCards, game.plan, plan);
+  const next = withEvent({ ...game, plan, locks, warnings: result.warnings, playCards }, {
     kind: 'replan',
     segment: game.current,
     changes: changed.length,

@@ -4,6 +4,7 @@ import { deleteGame, getGame, toggleAttending, updateGame } from '../data/repo';
 import { useGameData } from '../hooks/useGameData';
 import type { Game, Player, Team } from '../data/types';
 import { describeError, planGame, segmentCount } from '../domain/game';
+import { reconcileGamePlayCards } from '../domain/playCards';
 import { shortPlayerName } from '../domain/playerName';
 import { navigate, paths } from '../router';
 import { RULE_HELP } from './ruleHelp';
@@ -44,7 +45,8 @@ function Setup({ game, team, roster }: { game: Game; team: Team; roster: Player[
       return;
     }
     setError(null);
-    await updateGame(game.id, { opponent, plan: outcome.plan, warnings: outcome.warnings, seed });
+    const playCards = reconcileGamePlayCards(latest.playCards, latest.plan, outcome.plan);
+    await updateGame(game.id, { opponent, plan: outcome.plan, warnings: outcome.warnings, seed, playCards });
     navigate(paths.gamePlan(game.id));
   };
 
@@ -106,6 +108,7 @@ function Setup({ game, team, roster }: { game: Game; team: Team; roster: Player[
                     format: { periodType, segmentsPerPeriod: periodType === 'quarters' ? 2 : 4 },
                     plan: [],
                     warnings: [],
+                    playCards: reconcileGamePlayCards(game.playCards, game.plan, []),
                   })
                 }
                 options={[
@@ -121,7 +124,14 @@ function Setup({ game, team, roster }: { game: Game; team: Team; roster: Player[
                 value={game.format.segmentsPerPeriod}
                 min={1}
                 max={6}
-                onChange={(v) => update({ format: { ...game.format, segmentsPerPeriod: v }, plan: [], warnings: [] })}
+                onChange={(v) =>
+                  update({
+                    format: { ...game.format, segmentsPerPeriod: v },
+                    plan: [],
+                    warnings: [],
+                    playCards: reconcileGamePlayCards(game.playCards, game.plan, []),
+                  })
+                }
               />
             </div>
             <p className="hint">{segmentCount(game.format)} lineups in this game.</p>
@@ -134,7 +144,14 @@ function Setup({ game, team, roster }: { game: Game; team: Team; roster: Player[
                 label={RULE_HELP[key].label}
                 info={RULE_HELP[key].help}
                 checked={game.rules[key]}
-                onChange={(v) => update({ rules: { ...game.rules, [key]: v }, plan: [], warnings: [] })}
+                onChange={(v) =>
+                  update({
+                    rules: { ...game.rules, [key]: v },
+                    plan: [],
+                    warnings: [],
+                    playCards: reconcileGamePlayCards(game.playCards, game.plan, []),
+                  })
+                }
               />
             ))}
           </Section>
