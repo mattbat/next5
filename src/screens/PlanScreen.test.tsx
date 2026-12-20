@@ -322,3 +322,71 @@ describe('regenerate (G8)', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });
+
+describe('collapsible plan warnings', () => {
+  it('collapses 8 unbalanced lineup warnings into one rollup and lets the coach turn off Balance skill with Undo', async () => {
+    const user = userEvent.setup();
+    const team = await createDemoTeam();
+    // Rate 7 of 10 players as Rising at every position and 3 as Steady so every segment has 2+ Rising.
+    const allPlayers = await db.players.toArray();
+    for (const [index, p] of allPlayers.entries()) {
+      const level = index < 7 ? (1 as const) : (2 as const);
+      const nextSkills = Object.fromEntries(Object.keys(p.skills).map((pos) => [pos, level]));
+      await updatePlayer(p.id, { skills: nextSkills });
+    }
+    const roster = await db.players.toArray();
+    let game = await createGame(team);
+    game = { ...game, rules: { ...game.rules, balanceSkill: true } };
+    const outcome = planGame(game, team, roster);
+    if (!outcome.ok) throw new Error('plan failed');
+    expect(outcome.warnings.length).toBeGreaterThanOrEqual(4);
+    game = { ...game, plan: outcome.plan, warnings: outcome.warnings };
+    await saveGame(game);
+
+    await goTo(`#/game/${game.id}/plan`);
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Q1 · 1 of 2' });
+
+    // Collapsed by default: single toggle button, no expanded detail yet.
+    const toggle = screen.getByRole('button', { name: /unbalanced/i });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('button', { name: 'Turn off Balance skill' })).not.toBeInTheDocument();
+
+    // Expand to see grouped diagnosis and actions.
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText(/7 of 10 attending players rated Rising/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Edit roster ratings' })).toBeInTheDocument();
+
+    // Turning off Balance skill removes the warnings while keeping the lineups, and Undo brings it back.
+    await user.click(screen.getByRole('button', { name: 'Turn off Balance skill' }));
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent('Balance skill turned off for this game.'),
+    );
+    expect(screen.queryByRole('complementary', { name: 'Heads up' })).not.toBeInTheDocument();
+    const saved = await savedGame(game.id);
+    expect(saved.rules.balanceSkill).toBe(false);
+    expect(saved.plan).toEqual(game.plan);
+
+    await user.click(screen.getByRole('button', { name: '↶ Undo' }));
+    await waitFor(async () => expect((await savedGame(game.id)).rules.balanceSkill).toBe(true));
+    expect(await screen.findByRole('button', { name: /unbalanced/i })).toBeInTheDocument();
+  });
+
+  it('jumps straight to a flagged segment from the expanded rollup and collapses it', async () => {
+    const user = userEvent.setup();
+    const game = await openPlan();
+    await saveGame({
+      ...game,
+      warnings: [{ kind: 'bench-streak', playerId: game.attending[0]!, startSegment: 4, length: 2, limit: 1 }],
+    });
+
+    const rollup = await screen.findByRole('complementary', { name: 'Heads up' });
+    const toggle = within(rollup).getByRole('button', { name: /1 long bench stretch/ });
+    await user.click(toggle);
+    await user.click(within(rollup).getByRole('button', { name: 'Q3 · 1 of 2' }));
+
+    expect(screen.getByRole('heading', { name: 'Q3 · 1 of 2' })).toBeInTheDocument();
+    expect(within(rollup).getByRole('button', { name: /1 long bench stretch/ })).toHaveAttribute('aria-expanded', 'false');
+  });
+});

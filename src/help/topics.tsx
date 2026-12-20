@@ -325,9 +325,9 @@ export const TOPICS: Topic[] = [
         <Shot name="plan-grid" />
         <h2>Heads up</h2>
         <p>
-          If next5 couldn’t follow every rule, a <b>Heads up</b> box lists exactly what gave and who it affects, for
-          example “Avery sits 2 segments in a row”. This usually happens when only a few players can cover a required
-          position. It’s information, not an error: you can start the game as it is, or change the plan.
+          If next5 couldn’t follow every rule, a compact <b>Heads up</b> bar appears at the top of the plan. Tap it to
+          see what gave, why it happened, and quick actions (such as jumping to a segment, turning off Balance skill, or
+          clearing locks). It’s information, not an error: you can start the game as it is, or change the plan.
         </p>
         <p>
           Want a different plan that’s just as fair? Tap <b>↻ Shuffle</b>. To make changes yourself, see{' '}

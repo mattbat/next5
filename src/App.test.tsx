@@ -314,7 +314,8 @@ describe('game workflow', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Only 3 players are available');
   });
 
-  it('shows plan warnings in plain language', async () => {
+  it('shows plan warnings collapsed by default and expands to plain language on tap', async () => {
+    const user = userEvent.setup();
     const team = await createDemoTeam();
     const game = await createGame(team);
     await saveGame({ ...game, plan: [], warnings: [{ kind: 'skill-stack', segment: 0 }] });
@@ -324,7 +325,12 @@ describe('game workflow', () => {
     await saveGame({ ...saved, plan: outcome.plan, warnings: [{ kind: 'skill-stack', segment: 0 }] });
     await goTo(`#/game/${game.id}/plan`);
     render(<App />);
-    expect(await screen.findByText(/Q1 · 1 of 2 has an unbalanced mix/)).toBeInTheDocument();
+    const toggle = await screen.findByRole('button', { name: /1 unbalanced lineup/ });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText(/Q1 · 1 of 2 has/)).not.toBeInTheDocument();
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText(/Q1 · 1 of 2 has/)).toBeInTheDocument();
   });
 
   it('lists games by status and opens a live game from the team', async () => {

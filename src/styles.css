@@ -25,6 +25,7 @@
   --out-text: #fecdd3;
   --warn-text: #fde68a;
   --warn-bg: rgba(251, 191, 36, 0.1);
+  --warn-border: rgba(251, 191, 36, 0.28);
   --out-surface: #3b0d17;
   /* Opaque rose pill so red-over-green stays crisp in dark and light themes. */
   --out-pill-bg: #3b111c;
@@ -70,6 +71,7 @@
   --out-text: #9f1239;
   --warn-text: #78350f;
   --warn-bg: rgba(217, 119, 6, 0.12);
+  --warn-border: rgba(180, 83, 9, 0.28);
   --out-surface: #ffe4e6;
   --out-pill-bg: #ffe4e6;
   --out-pill-border: rgba(190, 18, 60, 0.55);
@@ -858,6 +860,128 @@ input[type='time']::-webkit-date-and-time-value {
   position: absolute;
   left: 14px;
   top: 10px;
+}
+
+/* Collapsible Heads up rollup: compact single-line toggle by default, expands on tap. */
+.warnings-rollup {
+  margin: 12px 0 0;
+  border-radius: var(--radius-sm);
+  background: var(--warn-bg);
+  border: 1px solid var(--warn-border);
+  color: var(--warn-text);
+  overflow: hidden;
+}
+
+.warnings-toggle {
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 12px;
+  border: 0;
+  background: none;
+  color: inherit;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.warnings-toggle-ico {
+  flex: none;
+  font-size: 15px;
+  line-height: 1;
+}
+
+.warnings-toggle-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.warnings-toggle-chev {
+  flex: none;
+  opacity: 0.8;
+  font-size: 13px;
+}
+
+.warnings-body {
+  border-top: 1px solid var(--warn-border);
+  padding: 10px 12px 12px;
+}
+
+.warnings-groups {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.warning-group + .warning-group {
+  padding-top: 12px;
+  border-top: 1px solid var(--warn-border);
+}
+
+.warning-summary {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.warning-detail {
+  margin: 4px 0 0;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--text-2);
+}
+
+.warning-sublist {
+  margin: 6px 0 2px;
+  padding-left: 18px;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--warn-text);
+}
+
+.warning-sublist li + li {
+  margin-top: 2px;
+}
+
+.warning-segments,
+.warning-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.warning-chip,
+.warning-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--warn-border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  max-width: 100%;
+}
+
+.warning-chip:active,
+.warning-action:active {
+  background: var(--surface-2);
+}
+
+.sheet .warnings-rollup {
+  margin: 10px 0 12px;
 }
 
 /* Footer */

@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { analyzePlan } from '../engine';
+import { PlanWarnings } from '../components/PlanWarnings';
 import { PlayCardsModal } from '../components/PlayCardsModal';
 import { Empty, Info, Jersey, PositionChip, PositionChips, Section, Segmented, TopBar } from '../components/ui';
 import { changedSinceSent, getGame, saveGame, sharedAway, updateGame, updateGamePlayCards } from '../data/repo';
@@ -8,7 +10,7 @@ import { benchFor } from '../domain/changes';
 import { reconcileGamePlayCards, segmentPlayCardKey } from '../domain/playCards';
 import { displayPlayerName, shortPlayerName } from '../domain/playerName';
 import { planText } from '../domain/planText';
-import { describeError, describeWarning, planGame, segmentLabel, sortLineup, startGame } from '../domain/game';
+import { describeError, describeWarning, planGame, segmentLabel, sortLineup, startGame, toEnginePlayers } from '../domain/game';
 import {
   isLineupLocked,
   lockLineup,
@@ -27,6 +29,7 @@ import { ChoosePlayerSheet, SCREEN_MAY_LOCK, type PendingSwap } from './GameChan
 import { PlanPlayerSheet, type PlanAction } from './PlanPlayerSheet';
 import { ShareGameSheet } from './ShareGameSheet';
 import { confirmTakeBack, sharedAt } from './shareText';
+import { rememberTeamTab } from './teamTab';
 import { HelpLink } from '../help/parts';
 
 /**
@@ -49,7 +52,7 @@ export function PlanScreen({ gameId }: { gameId: string }) {
 }
 
 /** The parts of a game a plan edit changes, kept so it can be undone. */
-type Snapshot = Pick<Game, 'plan' | 'warnings' | 'locks' | 'seed' | 'playCards'>;
+type Snapshot = Pick<Game, 'plan' | 'warnings' | 'locks' | 'seed' | 'playCards' | 'rules'>;
 
 const snapshot = (game: Game): Snapshot => ({
   plan: game.plan,
@@ -57,6 +60,7 @@ const snapshot = (game: Game): Snapshot => ({
   locks: game.locks,
   seed: game.seed,
   playCards: game.playCards,
+  rules: game.rules,
 });
 
 /** What the last edit did, shown under the segment until the next one. */
@@ -209,6 +213,41 @@ function Plan({ game, team, roster, byId }: { game: Game; team: Team; roster: Pl
     void saveLocks((current) => lockLineup(current, at), `${label!.text} lineup locked`);
   };
 
+  /** Turns off Balance skill for this game while keeping the current lineups. */
+  const disableBalanceSkill = async () => {
+    const before = await latest();
+    const rules = { ...before.rules, balanceSkill: false };
+    const analysis = analyzePlan(before.plan, {
+      players: toEnginePlayers(roster.filter((p) => before.attending.includes(p.id))),
+      rules,
+    });
+    await save(snapshot({ ...before, rules, warnings: analysis.warnings }));
+    setNotice({
+      text: 'Balance skill turned off for this game. Your lineups stayed the same.',
+      warnings: [],
+      undo: snapshot(before),
+    });
+  };
+
+  /** Clears all locks and rebuilds the plan to even out playing time. */
+  const clearAllLocks = async () => {
+    const before = await latest();
+    const outcome = planGame({ ...before, locks: [], plan: [] }, team, roster, before.seed);
+    if (!outcome.ok) {
+      setError(describeError(outcome.error, before, team.positions));
+      return;
+    }
+    setError(null);
+    const playCards = reconcileGamePlayCards(before.playCards, before.plan, outcome.plan);
+    await save(snapshot({ ...before, locks: [], plan: outcome.plan, warnings: outcome.warnings, playCards }));
+    setNotice({ text: 'Locks cleared and plan rebuilt.', warnings: [], undo: snapshot(before) });
+  };
+
+  const openRoster = () => {
+    rememberTeamTab(team.id, 'roster');
+    navigate(paths.team(team.id));
+  };
+
   const undo = async () => {
     if (!notice) return;
     await save(notice.undo);
@@ -329,13 +368,18 @@ function Plan({ game, team, roster, byId }: { game: Game; team: Team; roster: Pl
       )}
 
       {game.warnings.length > 0 && (
-        <Section title="Heads up">
-          <ul className="warnings">
-            {game.warnings.map((w, i) => (
-              <li key={i}>{describeWarning(w, game, names)}</li>
-            ))}
-          </ul>
-        </Section>
+        <PlanWarnings
+          warnings={game.warnings}
+          game={game}
+          roster={roster}
+          names={names}
+          onJumpSegment={count > 0 ? go : undefined}
+          onDisableBalanceSkill={isPlanned && game.rules.balanceSkill ? () => void disableBalanceSkill() : undefined}
+          onShuffle={isPlanned ? () => void regenerate() : undefined}
+          onClearLocks={isPlanned ? () => void clearAllLocks() : undefined}
+          onOpenRoster={isPlanned ? openRoster : undefined}
+          setupHref={isPlanned ? paths.gameSetup(game.id) : undefined}
+        />
       )}
 
       {count > 0 && view === 'segments' && label && (
