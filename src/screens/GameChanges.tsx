@@ -1,8 +1,9 @@
 import { useState } from 'react';
+import { PlanWarnings } from '../components/PlanWarnings';
 import { Jersey, PositionChip, PositionChips, Sheet } from '../components/ui';
 import type { Game, Player, Position } from '../data/types';
 import { benchFor, statusLabel, type ReplanResult } from '../domain/changes';
-import { describeWarning, segmentLabel, sortLineup } from '../domain/game';
+import { segmentLabel, sortLineup } from '../domain/game';
 import { displayPlayerName, shortPlayerName } from '../domain/playerName';
 import { paths } from '../router';
 import { HelpLink } from '../help/parts';
@@ -353,11 +354,12 @@ export function ReplanSheet({
         })}
       </ul>
       {preview.warnings.length > 0 && (
-        <ul className="warnings">
-          {preview.warnings.map((w, i) => (
-            <li key={i}>{describeWarning(w, preview.game, names)}</li>
-          ))}
-        </ul>
+        <PlanWarnings
+          warnings={preview.warnings}
+          game={preview.game}
+          roster={[...byId.values()]}
+          names={names}
+        />
       )}
       <div className="footer-row">
         <button type="button" className="btn secondary" onClick={onClose}>

@@ -25,31 +25,8 @@ import { gamePath, navigate, paths } from '../router';
 import { PlayerSheet } from './PlayerSheet';
 import { PracticeTab } from './PracticeTab';
 import { RULE_HELP } from './ruleHelp';
+import { forgetTeamTab, lastTeamTab, rememberTeamTab, type TeamTab } from './teamTab';
 import { HelpLink } from '../help/parts';
-
-type Tab = 'games' | 'practice' | 'roster' | 'stats' | 'settings';
-
-const TAB_KEY = 'next5.teamTab.';
-
-/** The tab last open on this team during this visit; Games the first time. */
-function lastTab(teamId: string): Tab {
-  try {
-    const tab = sessionStorage.getItem(TAB_KEY + teamId);
-    if (tab === 'practice' || tab === 'roster' || tab === 'stats' || tab === 'settings') return tab;
-  } catch {
-    // Storage unavailable.
-  }
-  return 'games';
-}
-
-/** Opens the team on Games next time, e.g. after archiving or deleting it from Settings. */
-function forgetTab(teamId: string): void {
-  try {
-    sessionStorage.removeItem(TAB_KEY + teamId);
-  } catch {
-    // Storage unavailable.
-  }
-}
 
 export function TeamScreen({ teamId }: { teamId: string }) {
   // null = not found; undefined = still loading.
@@ -60,14 +37,10 @@ export function TeamScreen({ teamId }: { teamId: string }) {
     [teamId],
   );
   // Coming back to the team (from a player, a game or help) opens the tab you left.
-  const [tab, setTabState] = useState<Tab>(() => lastTab(teamId));
-  const setTab = (next: Tab) => {
+  const [tab, setTabState] = useState<TeamTab>(() => lastTeamTab(teamId));
+  const setTab = (next: TeamTab) => {
     setTabState(next);
-    try {
-      sessionStorage.setItem(TAB_KEY + teamId, next);
-    } catch {
-      // Storage unavailable: the tab just isn't remembered.
-    }
+    rememberTeamTab(teamId, next);
   };
 
   if (team === undefined || players === undefined) return <main className="screen" />;
@@ -372,7 +345,7 @@ function TeamSettings({ team }: { team: Team }) {
           onClick={() => {
             void setTeamArchived(team.id, !team.archived);
             if (!team.archived) {
-              forgetTab(team.id);
+              forgetTeamTab(team.id);
               navigate(paths.teams());
             }
           }}
@@ -392,7 +365,7 @@ function TeamSettings({ team }: { team: Team }) {
           className="btn danger wide"
           onClick={() => {
             if (window.confirm(`Delete ${team.name} with all its players and games? This can't be undone.`)) {
-              forgetTab(team.id);
+              forgetTeamTab(team.id);
               void deleteTeam(team.id).then(() => navigate(paths.teams()));
             }
           }}

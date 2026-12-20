@@ -16,6 +16,6 @@ export const RULE_HELP: Record<keyof RuleSettings, { label: string; help: string
   },
   balanceSkill: {
     label: 'Balance skill',
-    help: 'Avoids putting several Rising players on the court together, and spreads Go-To players across the game.',
+    help: 'Aims for at most 1 Rising and 2 Go-To players per lineup (judged at the position shown). Works best when skill levels are spread across your roster.',
   },
 };
