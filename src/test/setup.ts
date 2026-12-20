@@ -48,4 +48,9 @@ if (typeof window !== 'undefined') {
 }
 
 // Vitest globals are off, so Testing Library can't register this itself.
-afterEach(() => cleanup());
+// Also reset location.hash between tests so dom files sharing a worker
+// (isolate: false) never leak a live-game route into the next test file.
+afterEach(() => {
+  cleanup();
+  if (typeof window !== 'undefined') window.location.hash = '';
+});

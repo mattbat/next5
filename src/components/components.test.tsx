@@ -95,6 +95,7 @@ describe('position chips (D1)', () => {
 
 describe('UpdateBanner', () => {
   beforeEach(async () => {
+    window.location.hash = '';
     await db.teams.clear();
     localStorage.clear();
   });
