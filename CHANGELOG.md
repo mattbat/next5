@@ -4,6 +4,12 @@ What changed in each release of next5, in plain words for coaches. Newest first.
 
 Changes that are merged but not released yet wait as notes in [`changes/`](changes/README.md). See "Releases" in the README for how a release is made.
 
+## 0.11.2 (2026-12-20)
+
+### Improved
+
+- Plan warnings now collapse into a single compact Heads up bar by default instead of stacking across the screen. Tap to expand grouped explanations (including when an unbalanced roster makes Balance skill unavoidable) with direct actions to turn off Balance skill, jump to flagged segments, clear locks, shuffle, or edit roster ratings.
+
 ## 0.11.1 (2026-12-19)
 
 ### Improved
